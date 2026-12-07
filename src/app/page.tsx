@@ -1,32 +1,17 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  ShoppingBag,
-  Clock,
-  MapPin,
-  Info,
-  Plus,
-  Minus,
-  X,
-  Check,
-  AlertCircle,
-  Send,
-  Users,
-  Sparkles,
-  CalendarClock,
-  CreditCard,
-  ThermometerSun,
-} from "lucide-react";
 
-type Lang = "id" | "en" | "ar";
+type Lang = "ID" | "EN" | "AR";
+type OrderMode = "REGULER" | "PO";
+type MainTab = "MARTABAK" | "JAJANAN" | "CATERING" | "JASA";
 
 interface Settings {
   status_toko?: string;
   po_aktif?: string;
   hari_buka?: string;
   jam_buka?: string;
-  kurs_idr?: number | string;
+  kurs_idr?: string | number;
   pesan_tutup?: string;
   wa_admin?: string;
   link_grup?: string;
@@ -36,960 +21,1039 @@ interface MenuItem {
   ID: string;
   Kategori: string;
   Nama_ID: string;
-  Nama_EN: string;
-  Nama_AR: string;
-  Deskripsi_ID: string;
-  Deskripsi_EN: string;
-  Deskripsi_AR: string;
-  Harga_LE: number;
-  Tipe_Produk: string;
-  Jumlah_Topping: number;
-  Tersedia: string;
-  URL_Foto: string;
+  Nama_EN?: string;
+  Nama_AR?: string;
+  Deskripsi_ID?: string;
+  Deskripsi_EN?: string;
+  Deskripsi_AR?: string;
+  Harga_LE: number | string;
+  Tipe_Produk?: string;
+  Jumlah_Topping?: number | string;
+  Tersedia?: string;
+  URL_Foto?: string;
+  Detail_SOP?: string;
 }
 
 interface ToppingItem {
   ID: string;
   Nama_ID: string;
-  Nama_EN: string;
-  Nama_AR: string;
-  Jenis: "BASAH" | "KERING";
-  Tersedia: string;
+  Nama_EN?: string;
+  Nama_AR?: string;
+  Jenis: string; // BASAH | KERING
+  Tersedia?: string;
 }
 
 interface CartItem {
-  cartId: string;
-  menu: MenuItem;
+  cartKey: string;
+  item: MenuItem;
   toppings: ToppingItem[];
-  note: string;
   qty: number;
+  priceLE: number;
 }
 
 const SCRIPT_URL = process.env.NEXT_PUBLIC_SCRIPT_URL || "";
 
-const TRANSLATIONS = {
-  id: {
-    tagline: "Menjual aneka jajanan",
+const TEXT = {
+  ID: {
+    subtitle: "Aneka Jajanan, Catering & Jasa",
     open: "BUKA",
-    closed: "TUTUP / HABIS",
-    poAvailable: "Pre-Order (PO) Tersedia",
-    orderModeReg: "Pesan Sekarang (Reguler)",
-    orderModePo: "Pre-Order (PO)",
-    poNotice: "Pesanan PO menunggu konfirmasi admin untuk ketersediaan stok.",
-    joinGroup: "Gabung Grup WA",
-    menuTitle: "Daftar Menu",
-    infoTitle: "Panduan & Info",
-    add: "Pilih",
+    closed: "TUTUP",
+    location: "Tausil Only • Ujung Asyir (dekat Tabbah)",
+    reguler: "Pesan Sekarang (Reguler)",
+    po: "Pre-Order (PO)",
+    tabs: {
+      MARTABAK: "Menu Martabak",
+      JAJANAN: "Jajanan",
+      CATERING: "Catering",
+      JASA: "Jasa"
+    },
+    martabakGuideBtn: "Panduan & Info Martabak (Penyimpanan, Pemanasan & Tausil)",
+    joinGroup: "Gabung Grup WhatsApp Youfee",
+    loading: "Memuat menu terbaru...",
+    emptyMenu: "Belum ada item yang tersedia di kategori ini.",
+    chooseTopping: "Pilih Topping",
+    addToCart: "+ Tambah",
+    viewDetail: "Lihat Detail / Booking WA",
+    askPrice: "Info / Tanya Harga",
+    priceTbd: "Tanya Admin",
+    unavailable: "Habis / Tidak Tersedia",
     closedBtn: "Sedang Tutup",
-    soldOut: "Habis",
-    selectToppings: "Pilih Topping",
-    wetTopping: "Topping Basah",
-    dryTopping: "Topping Kering",
-    wetRule: "Wajib menyertakan minimal 1 topping basah (Coklat / Susu).",
-    chocOnlyRule: "Paket 1 Topping khusus rasa Coklat.",
-    noteLabel: "Catatan Tambahan (Opsional)",
-    notePlaceholder: "Contoh: manis sedang, potong kecil, dll.",
-    addToCart: "Masukkan Keranjang",
-    cartTitle: "Keranjang & Checkout",
-    emptyCart: "Keranjang masih kosong.",
-    customerName: "Nama Pemesan",
-    waNumber: "Nomor WhatsApp",
-    deliveryZone: "Wilayah Tausil",
-    zoneNear: "Wilayah Sekitar (Tabbah, Asyir, Hay Tsamin, Tasi', Rob'ah, Sabi', dsk.)",
-    zoneDarasah: "Wilayah Khusus: Darasah & Sekitarnya (Ongkir 30 LE, Min. 4 Porsi)",
-    darasahError: "Pesanan ke Darasah minimal 4 porsi.",
-    addressLabel: "Detail Alamat & Patokan Jelas",
-    sharelocLabel: "Link Share Location (Wajib untuk Darasah)",
-    poScheduleLabel: "Tanggal & Jam Pengantaran PO",
-    paymentMethod: "Metode Pembayaran",
-    payCash: "Tunai / Cash (Bayar ke pentausil, mohon siapkan uang pas)",
-    payDana: "Transfer DANA (No. rekening dikirim manual oleh admin)",
-    paySeabank: "Transfer SeaBank (No. rekening dikirim manual oleh admin)",
-    noQris: "Catatan: Saat ini belum melayani QRIS.",
+    closedNotice: "Pesanan reguler sedang tutup. Kamu tetap bisa melihat menu, ajukan PO, atau tanya layanan jasa via WA.",
+    toppingTitle: "Pilih Topping Martabak",
+    toppingHintSingle: "Paket 1 topping khusus Coklat.",
+    toppingHintMulti: (n: number) => `Pilih tepat ${n} topping (wajib minimal 1 topping basah: Coklat/Susu).`,
+    wetBadge: "Basah",
+    dryBadge: "Kering",
+    confirmAdd: "Masukkan Keranjang",
+    detailTitle: "Detail & Informasi Layanan",
+    bookViaWa: "Booking / Tanya via WhatsApp",
+    close: "Tutup",
+    viewCart: "Lihat Keranjang",
+    checkoutTitle: "Detail Pengiriman & Checkout",
+    nameLabel: "Nama Pemesan",
+    waLabel: "Nomor WhatsApp Aktif",
+    areaLabel: "Wilayah Pengiriman",
+    areaNasr: "Wilayah Sekitar (Nasr City)",
+    areaDarasah: "Darasah (Min. 4 porsi, Ongkir 30 LE)",
+    darasahWarning: "Khusus pengiriman Darasah minimal 4 porsi makanan.",
+    addressLabel: "Detail Alamat & Patokan",
+    sharelocLabel: "Link Google Maps / Shareloc (Opsional)",
+    poScheduleLabel: "Jadwal Antar PO (Tanggal & Jam)",
+    notesLabel: "Catatan Tambahan (Opsional)",
+    paymentLabel: "Metode Pembayaran",
     subtotal: "Subtotal",
-    deliveryFee: "Ongkir Tausil",
-    deliveryStandard: "Sesuai tarif standar pentausil",
+    shipping: "Ongkir",
     total: "Total",
-    estIdr: "Estimasi Rupiah",
-    rateNote: "Kurs harian",
-    checkoutBtn: "Kirim Pesanan ke WhatsApp",
-    submitting: "Menyimpan pesanan...",
-    sopTitle: "Panduan Pemesanan",
-    sop1: "Freshly Baked (±1 Jam): Martabak dibuat langsung saat pesanan masuk (belum termasuk waktu jalan pentausil).",
-    sop2: "Perubahan Pesanan: Perubahan menu/topping hanya bisa dilakukan sebelum martabak masuk proses pemberian topping.",
-    sop3: "Sistem Pembelian: Hanya melayani tausil (tidak melayani takeaway). Lokasi dapur di ujung Asyir (dekat Tabbah).",
-    zoneTitle: "Info Jangkauan Tausil",
-    zoneInfo1: "Wilayah Sekitar: Tabbah, Asyir, Hay Tsamin, Hay Tasi', Rob'ah, Hay Sabi', dan sekitarnya (ongkir menyesuaikan tarif standar pentausil).",
-    zoneInfo2: "Wilayah Khusus (Darasah & Sekitarnya): Biaya tausil 30 LE, minimal pemesanan 4 porsi, wajib patokan jelas & share location.",
-    storageTitle: "Panduan Penyimpanan & Menghangatkan",
-    storage1: "Suhu Ruang: Tahan hingga 1–2 hari dalam wadah tertutup rapat agar tetap lembut.",
-    storage2: "Kulkas (Chiller): Tahan hingga 3–4 hari dalam kotak kedap udara.",
-    storage3: "Cara Menghangatkan: Panaskan di teflon api sangat kecil selama 2–3 menit (tutup teflon) atau microwave 20–30 detik agar adonan kembali empuk dan topping meleleh.",
-    payTitle: "Metode Pembayaran",
-    payInfo1: "Tunai / Cash: Bayar langsung ke pentausil saat pesanan sampai (mohon siapkan uang pas).",
-    payInfo2: "Transfer E-Wallet / Bank: DANA & SeaBank (nomor rekening akan dikirim manual oleh admin via WhatsApp). Belum melayani QRIS.",
+    estIdr: "Estimasi IDR",
+    sendOrder: "Kirim Pesanan ke WhatsApp",
+    sending: "Mengirim pesanan...",
+    guidePoints: [
+      "Simpan martabak di wadah tertutup rapat. Tahan 1 hari di suhu ruang atau 2–3 hari di kulkas.",
+      "Untuk memanaskan kembali: gunakan teflon dengan api sangat kecil (tutup 2–3 menit tanpa minyak) atau microwave selama 20–30 detik.",
+      "Paket 2–4 topping wajib memilih minimal 1 topping basah (Coklat atau Susu).",
+      "Khusus pengiriman Darasah berlaku minimal 4 porsi dengan biaya tausil 30 LE."
+    ]
   },
-  en: {
-    tagline: "Selling various snacks",
+  EN: {
+    subtitle: "Snacks, Catering & Services",
     open: "OPEN",
-    closed: "CLOSED / SOLD OUT",
-    poAvailable: "Pre-Order (PO) Available",
-    orderModeReg: "Order Now (Regular)",
-    orderModePo: "Pre-Order (PO)",
-    poNotice: "PO orders require admin confirmation for stock availability.",
-    joinGroup: "Join WA Group",
-    menuTitle: "Our Menu",
-    infoTitle: "Guide & Info",
-    add: "Select",
+    closed: "CLOSED",
+    location: "Delivery Only • Ujung Asyir (near Tabbah)",
+    reguler: "Order Now (Regular)",
+    po: "Pre-Order (PO)",
+    tabs: {
+      MARTABAK: "Martabak Menu",
+      JAJANAN: "Snacks",
+      CATERING: "Catering",
+      JASA: "Services"
+    },
+    martabakGuideBtn: "Martabak Guide & Info (Storage, Reheating & Delivery)",
+    joinGroup: "Join Youfee WhatsApp Group",
+    loading: "Loading latest menu...",
+    emptyMenu: "No items available in this category yet.",
+    chooseTopping: "Choose Toppings",
+    addToCart: "+ Add",
+    viewDetail: "View Details / Book via WA",
+    askPrice: "Info / Ask Price",
+    priceTbd: "Ask Admin",
+    unavailable: "Out of Stock",
     closedBtn: "Currently Closed",
-    soldOut: "Sold Out",
-    selectToppings: "Choose Toppings",
-    wetTopping: "Wet Toppings",
-    dryTopping: "Dry Toppings",
-    wetRule: "Must include at least 1 wet topping (Chocolate / Milk).",
-    chocOnlyRule: "1-Topping package is exclusively Chocolate.",
-    noteLabel: "Additional Notes (Optional)",
-    notePlaceholder: "E.g., less sweet, small cuts, etc.",
-    addToCart: "Add to Cart",
-    cartTitle: "Cart & Checkout",
-    emptyCart: "Your cart is empty.",
-    customerName: "Customer Name",
-    waNumber: "WhatsApp Number",
-    deliveryZone: "Delivery Area (Tausil)",
-    zoneNear: "Nearby Areas (Tabbah, Asyir, Hay Tsamin, Tasi', Rob'ah, Sabi', etc.)",
-    zoneDarasah: "Special Area: Darasah & Nearby (30 LE Fee, Min. 4 Portions)",
-    darasahError: "Darasah delivery requires a minimum of 4 portions.",
-    addressLabel: "Full Address & Clear Landmark",
-    sharelocLabel: "Share Location Link (Required for Darasah)",
-    poScheduleLabel: "PO Delivery Date & Time",
-    paymentMethod: "Payment Method",
-    payCash: "Cash (Pay courier upon arrival, please prepare exact change)",
-    payDana: "DANA Transfer (Account details sent manually by admin)",
-    paySeabank: "SeaBank Transfer (Account details sent manually by admin)",
-    noQris: "Note: QRIS is currently not available.",
+    closedNotice: "Regular orders are currently closed. You can still browse, place a Pre-Order, or inquire about services via WA.",
+    toppingTitle: "Choose Martabak Toppings",
+    toppingHintSingle: "1-topping package is Chocolate only.",
+    toppingHintMulti: (n: number) => `Select exactly ${n} toppings (at least 1 wet topping required: Chocolate/Milk).`,
+    wetBadge: "Wet",
+    dryBadge: "Dry",
+    confirmAdd: "Add to Cart",
+    detailTitle: "Service Details & Info",
+    bookViaWa: "Book / Inquire via WhatsApp",
+    close: "Close",
+    viewCart: "View Cart",
+    checkoutTitle: "Delivery & Checkout Details",
+    nameLabel: "Full Name",
+    waLabel: "Active WhatsApp Number",
+    areaLabel: "Delivery Area",
+    areaNasr: "Nasr City & Nearby",
+    areaDarasah: "Darasah (Min. 4 portions, 30 LE fee)",
+    darasahWarning: "Darasah delivery requires a minimum of 4 food portions.",
+    addressLabel: "Full Address & Landmark",
+    sharelocLabel: "Google Maps Link (Optional)",
+    poScheduleLabel: "Pre-Order Delivery Date & Time",
+    notesLabel: "Additional Notes (Optional)",
+    paymentLabel: "Payment Method",
     subtotal: "Subtotal",
-    deliveryFee: "Delivery Fee",
-    deliveryStandard: "Follows standard courier rate",
+    shipping: "Delivery Fee",
     total: "Total",
-    estIdr: "Estimated IDR",
-    rateNote: "Daily rate",
-    checkoutBtn: "Send Order via WhatsApp",
-    submitting: "Saving order...",
-    sopTitle: "Ordering Guide",
-    sop1: "Freshly Baked (±1 Hour): Made fresh upon order (excluding courier travel time).",
-    sop2: "Order Changes: Menu/topping changes are only allowed before the topping stage begins.",
-    sop3: "Delivery Only: Tausil delivery only (no takeaway). Kitchen located at the end of Asyir (near Tabbah).",
-    zoneTitle: "Delivery Coverage",
-    zoneInfo1: "Nearby Areas: Tabbah, Asyir, Hay Tsamin, Hay Tasi', Rob'ah, Hay Sabi', and surroundings (standard courier fee applies).",
-    zoneInfo2: "Special Area (Darasah & Nearby): 30 LE delivery fee, minimum 4 portions, clear landmark & share location required.",
-    storageTitle: "Storage & Reheating Guide",
-    storage1: "Room Temp: Stays soft for 1–2 days in an airtight container.",
-    storage2: "Refrigerator: Lasts 3–4 days in a sealed container.",
-    storage3: "Reheating: Warm on a covered non-stick pan over very low heat for 2–3 mins, or microwave for 20–30 seconds.",
-    payTitle: "Payment Methods",
-    payInfo1: "Cash: Pay directly to the courier upon delivery (please prepare exact change).",
-    payInfo2: "Transfer: DANA & SeaBank (account number will be sent manually by admin via WhatsApp). QRIS is not available yet.",
+    estIdr: "Est. IDR",
+    sendOrder: "Send Order via WhatsApp",
+    sending: "Submitting order...",
+    guidePoints: [
+      "Store martabak in an airtight container. Keeps 1 day at room temperature or 2–3 days in the fridge.",
+      "To reheat: warm on a covered pan over very low heat for 2–3 minutes (no oil), or microwave for 20–30 seconds.",
+      "2–4 topping packages require at least 1 wet topping (Chocolate or Condensed Milk).",
+      "Darasah delivery requires a minimum of 4 portions with a 30 LE delivery fee."
+    ]
   },
-  ar: {
-    tagline: "بيع مختلف الوجبات الخفيفة",
+  AR: {
+    subtitle: "وجبات خفيفة، كاترينج وخدمات",
     open: "مفتوح",
-    closed: "مغلق / نفذت الكمية",
-    poAvailable: "الطلب المسبق (PO) متاح",
-    orderModeReg: "اطلب الآن (عادي)",
-    orderModePo: "طلب مسبق (PO)",
-    poNotice: "الطلبات المسبقة تنتظر تأكيد الإدارة لتوفر المخزون.",
-    joinGroup: "انضم لمجموعة واتساب",
-    menuTitle: "قائمة الطعام",
-    infoTitle: "الإرشادات والمعلومات",
-    add: "اختر",
+    closed: "مغلق",
+    location: "توصيل فقط • أوجونج عشير (قرب التبة)",
+    reguler: "اطلب الآن (عادي)",
+    po: "طلب مسبق (PO)",
+    tabs: {
+      MARTABAK: "قائمة المرتبك",
+      JAJANAN: "وجبات خفيفة",
+      CATERING: "كاترينج",
+      JASA: "خدمات"
+    },
+    martabakGuideBtn: "إرشادات ومعلومات المرتبك (الحفظ، التسخين والتوصيل)",
+    joinGroup: "انضم إلى مجموعة واتساب يوفي",
+    loading: "جاري تحميل القائمة...",
+    emptyMenu: "لا توجد عناصر متاحة في هذا القسم حالياً.",
+    chooseTopping: "اختر الإضافات",
+    addToCart: "+ إضافة",
+    viewDetail: "التفاصيل / حجز واتساب",
+    askPrice: "استفسار عن السعر",
+    priceTbd: "اسأل الإدارة",
+    unavailable: "غير متوفر",
     closedBtn: "مغلق حالياً",
-    soldOut: "نفذ",
-    selectToppings: "اختر الإضافات",
-    wetTopping: "إضافات رطبة",
-    dryTopping: "إضافات جافة",
-    wetRule: "يجب اختيار إضافة رطبة واحدة على الأقل (شوكولاتة / حليب).",
-    chocOnlyRule: "باقة الإضافة الواحدة مخصصة للشوكولاتة فقط.",
-    noteLabel: "ملاحظات إضافية (اختياري)",
-    notePlaceholder: "مثال: سكر خفيف، تقطيع صغير، إلخ.",
-    addToCart: "أضف إلى السلة",
-    cartTitle: "السلة وإتمام الطلب",
-    emptyCart: "السلة فارغة حالياً.",
-    customerName: "اسم العميل",
-    waNumber: "رقم الواتساب",
-    deliveryZone: "منطقة التوصيل",
-    zoneNear: "المناطق القريبة (التبة، العاشر، الثامن، التاسع، رابعة، السابع، إلخ)",
-    zoneDarasah: "منطقة خاصة: الدراسة وما حولها (التوصيل 30 جنيه، الحد الأدنى 4 طلبات)",
-    darasahError: "التوصيل إلى الدراسة يتطلب 4 طلبات على الأقل.",
-    addressLabel: "العنوان بالتفصيل وعلامة مميزة",
-    sharelocLabel: "رابط الموقع (إلزامي للدراسة)",
-    poScheduleLabel: "تاريخ ووقت توصيل الطلب المسبق",
-    paymentMethod: "طريقة الدفع",
-    payCash: "نقداً (الدفع للمندوب عند الاستلام، يرجى تجهيز المبلغ بالضبط)",
-    payDana: "تحويل DANA (سيتم إرسال رقم الحساب يدوياً من الإدارة)",
-    paySeabank: "تحويل SeaBank (سيتم إرسال رقم الحساب يدوياً من الإدارة)",
-    noQris: "ملاحظة: الدفع عبر QRIS غير متاح حالياً.",
+    closedNotice: "الطلبات العادية مغلقة حالياً. يمكنك تصفح القائمة، الطلب المسبق، أو الاستفسار عن الخدمات عبر واتساب.",
+    toppingTitle: "اختر إضافات المرتبك",
+    toppingHintSingle: "باقة إضافة واحدة خاصة بالشوكولاتة فقط.",
+    toppingHintMulti: (n: number) => `اختر ${n} إضافات بالضبط (يجب اختيار إضافة رطبة واحدة على الأقل: شوكولاتة/حليب).`,
+    wetBadge: "رطب",
+    dryBadge: "جاف",
+    confirmAdd: "إضافة إلى السلة",
+    detailTitle: "تفاصيل الخدمة والشروط",
+    bookViaWa: "حجز / استفسار عبر واتساب",
+    close: "إغلاق",
+    viewCart: "عرض السلة",
+    checkoutTitle: "تفاصيل التوصيل والدفع",
+    nameLabel: "الاسم",
+    waLabel: "رقم الواتساب",
+    areaLabel: "منطقة التوصيل",
+    areaNasr: "مدينة نصر وما حولها",
+    areaDarasah: "الدراسة (الحد الأدنى 4 حصص، توصيل 30 جنيه)",
+    darasahWarning: "توصيل الدراسة يتطلب 4 حصص على الأقل.",
+    addressLabel: "العنوان بالتفصيل وأقرب علامة",
+    sharelocLabel: "رابط الموقع على خرائط جوجل (اختياري)",
+    poScheduleLabel: "موعد التوصيل المطلوب (التاريخ والوقت)",
+    notesLabel: "ملاحظات إضافية (اختياري)",
+    paymentLabel: "طريقة الدفع",
     subtotal: "المجموع الفرعي",
-    deliveryFee: "رسوم التوصيل",
-    deliveryStandard: "حسب تعريفة المندوب القياسية",
+    shipping: "رسوم التوصيل",
     total: "الإجمالي",
     estIdr: "التقدير بالروبية",
-    rateNote: "سعر الصرف اليومي",
-    checkoutBtn: "إرسال الطلب عبر واتساب",
-    submitting: "جاري حفظ الطلب...",
-    sopTitle: "إرشادات الطلب",
-    sop1: "طازج عند الطلب (± ساعة): يتم تحضير المرتبك فور استلام الطلب (لا يشمل وقت التوصيل).",
-    sop2: "تعديل الطلب: يمكن تعديل الإضافات فقط قبل بدء مرحلة وضع الإضافات.",
-    sop3: "التوصيل فقط: نخدم التوصيل فقط (لا يوجد استلام ذاتي). المطبخ في آخر العاشر (قرب التبة).",
-    zoneTitle: "مناطق التوصيل",
-    zoneInfo1: "المناطق القريبة: التبة، العاشر، الثامن، التاسع، رابعة، السابع وما حولها (حسب تعريفة المندوب).",
-    zoneInfo2: "منطقة خاصة (الدراسة): رسوم التوصيل 30 جنيه، الحد الأدنى 4 طلبات، مع علامة مميزة ومشاركة الموقع.",
-    storageTitle: "إرشادات الحفظ وإعادة التسخين",
-    storage1: "حرارة الغرفة: يبقى طرياً لمدة 1-2 يوم في علبة محكمة الإغلاق.",
-    storage2: "الثلاجة: يحفظ لمدة 3-4 أيام في علبة محكمة الإغلاق.",
-    storage3: "إعادة التسخين: يسخن في مقلاة مغطاة على نار هادئة جداً لمدة 2-3 دقائق أو في الميكروويف لمدة 20-30 ثانية.",
-    payTitle: "طرق الدفع",
-    payInfo1: "نقداً: الدفع مباشرة للمندوب عند وصول الطلب (يرجى تجهيز المبلغ بالضبط).",
-    payInfo2: "تحويل بنكي: DANA و SeaBank (ترسل الإدارة رقم الحساب عبر واتساب). QRIS غير متاح حالياً.",
-  },
+    sendOrder: "إرسال الطلب عبر واتساب",
+    sending: "جاري إرسال الطلب...",
+    guidePoints: [
+      "يحفظ المرتبك في علبة محكمة الغلق لمدة يوم في حرارة الغرفة أو 2-3 أيام في الثلاجة.",
+      "للتسخين: ضعه في مقلاة مغطاة على نار هادئة جداً لمدة 2-3 دقائق بدون زيت، أو في الميكروويف لمدة 20-30 ثانية.",
+      "باقات 2-4 إضافات تتطلب اختيار إضافة رطبة واحدة على الأقل (شوكولاتة أو حليب).",
+      "توصيل منطقة الدراسة بحد أدنى 4 حصص مع رسوم توصيل 30 جنيه مصري."
+    ]
+  }
 };
 
+function getItemGroup(item: MenuItem): MainTab {
+  const cat = String(item.Kategori || "").toLowerCase();
+  const tipe = String(item.Tipe_Produk || "").toUpperCase();
+
+  if (cat.includes("martabak") || tipe === "MARTABAK_PAKET") return "MARTABAK";
+  if (cat.includes("catering")) return "CATERING";
+  if (cat.includes("jasa") || cat.includes("kucing") || cat.includes("foto") || tipe === "JASA_WA") {
+    return "JASA";
+  }
+  return "JAJANAN";
+}
+
 export default function YoufeePage() {
-  const [lang, setLang] = useState<Lang>("id");
-  const [activeTab, setActiveTab] = useState<"menu" | "info">("menu");
-  const [loading, setLoading] = useState(true);
+  const [lang, setLang] = useState<Lang>("ID");
+  const [orderMode, setOrderMode] = useState<OrderMode>("REGULER");
+  const [activeTab, setActiveTab] = useState<MainTab>("MARTABAK");
+  const [showMartabakGuide, setShowMartabakGuide] = useState<boolean>(false);
+
   const [settings, setSettings] = useState<Settings>({});
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [toppings, setToppings] = useState<ToppingItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [logoError, setLogoError] = useState<boolean>(false);
 
-  // Mode order: REGULER atau PO
-  const [orderMode, setOrderMode] = useState<"REGULER" | "PO">("REGULER");
-
-  // Modal pilih topping / item
-  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
-  const [chosenToppings, setChosenToppings] = useState<ToppingItem[]>([]);
-  const [itemNote, setItemNote] = useState("");
+  // Modals
+  const [toppingModalItem, setToppingModalItem] = useState<MenuItem | null>(null);
+  const [selectedToppings, setSelectedToppings] = useState<ToppingItem[]>([]);
+  const [detailModalItem, setDetailModalItem] = useState<MenuItem | null>(null);
+  const [cartOpen, setCartOpen] = useState<boolean>(false);
 
   // Cart & Checkout
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [isCartOpen, setIsCartOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
-  const [waNumber, setWaNumber] = useState("");
-  const [zone, setZone] = useState<"SEKITAR" | "DARASAH">("SEKITAR");
+  const [customerWa, setCustomerWa] = useState("");
+  const [area, setArea] = useState<"NASR" | "DARASAH">("NASR");
   const [address, setAddress] = useState("");
   const [shareloc, setShareloc] = useState("");
   const [poSchedule, setPoSchedule] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"Tunai / Cash" | "Transfer DANA" | "Transfer SeaBank">("Tunai / Cash");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Tunai / Cash");
+  const [submitting, setSubmitting] = useState(false);
 
-  const t = TRANSLATIONS[lang];
-  const isRtl = lang === "ar";
+  const t = TEXT[lang];
+  const isRtl = lang === "AR";
 
   useEffect(() => {
     async function fetchData() {
+      if (!SCRIPT_URL) {
+        setLoading(false);
+        return;
+      }
       try {
         const res = await fetch(SCRIPT_URL);
         const data = await res.json();
         setSettings(data.settings || {});
-        setMenu(data.menu || []);
-        setToppings(data.toppings || []);
-        // Jika toko tutup tapi PO aktif, otomatis arahkan ke mode PO
-        if (
-          String(data.settings?.status_toko).toUpperCase() !== "BUKA" &&
-          String(data.settings?.po_aktif).toUpperCase() === "YA"
-        ) {
-          setOrderMode("PO");
-        }
+        setMenu(Array.isArray(data.menu) ? data.menu : []);
+        setToppings(Array.isArray(data.toppings) ? data.toppings : []);
       } catch (err) {
-        console.error("Gagal memuat data dari Google Sheets:", err);
+        console.error("Gagal memuat data Youfee:", err);
       } finally {
         setLoading(false);
       }
     }
-    if (SCRIPT_URL) fetchData();
-    else setLoading(false);
+    fetchData();
   }, []);
 
   const isStoreOpen = String(settings.status_toko || "BUKA").toUpperCase() === "BUKA";
   const isPoEnabled = String(settings.po_aktif || "YA").toUpperCase() === "YA";
-  const canOrderNow = orderMode === "REGULER" ? isStoreOpen : isPoEnabled;
   const kursIdr = Number(settings.kurs_idr) || 330;
+  const waAdmin = String(settings.wa_admin || "6282124859504").replace(/[^0-9]/g, "");
 
-  const getMenuName = (m: MenuItem) => (lang === "en" ? m.Nama_EN : lang === "ar" ? m.Nama_AR : m.Nama_ID);
-  const getMenuDesc = (m: MenuItem) => (lang === "en" ? m.Deskripsi_EN : lang === "ar" ? m.Deskripsi_AR : m.Deskripsi_ID);
-  const getToppingName = (top: ToppingItem) => (lang === "en" ? top.Nama_EN : lang === "ar" ? top.Nama_AR : top.Nama_ID);
+  const canOrderFood = orderMode === "PO" ? isPoEnabled : isStoreOpen;
 
-  const openItemModal = (item: MenuItem) => {
-    setSelectedItem(item);
-    setItemNote("");
-    if (item.Tipe_Produk === "MARTABAK_PAKET" && Number(item.Jumlah_Topping) === 1) {
-      const choc = toppings.find((tp) => tp.Nama_ID.toLowerCase().includes("coklat"));
-      setChosenToppings(choc ? [choc] : []);
+  const getItemName = (item: MenuItem) => {
+    if (lang === "EN" && item.Nama_EN) return item.Nama_EN;
+    if (lang === "AR" && item.Nama_AR) return item.Nama_AR;
+    return item.Nama_ID;
+  };
+
+  const getItemDesc = (item: MenuItem) => {
+    if (lang === "EN" && item.Deskripsi_EN) return item.Deskripsi_EN;
+    if (lang === "AR" && item.Deskripsi_AR) return item.Deskripsi_AR;
+    return item.Deskripsi_ID || "";
+  };
+
+  const getToppingName = (top: ToppingItem) => {
+    if (lang === "EN" && top.Nama_EN) return top.Nama_EN;
+    if (lang === "AR" && top.Nama_AR) return top.Nama_AR;
+    return top.Nama_ID;
+  };
+
+  const filteredMenu = useMemo(() => {
+    return menu.filter((item) => getItemGroup(item) === activeTab);
+  }, [menu, activeTab]);
+
+  const availableToppings = useMemo(
+    () => toppings.filter((top) => String(top.Tersedia || "YA").toUpperCase() === "YA"),
+    [toppings]
+  );
+
+  // Cart calculations
+  const totalQty = cart.reduce((sum, c) => sum + c.qty, 0);
+  const subtotalLE = cart.reduce((sum, c) => sum + c.priceLE * c.qty, 0);
+  const shippingLE = area === "DARASAH" ? 30 : 0;
+  const totalLE = subtotalLE + shippingLE;
+  const estIDR = totalLE * kursIdr;
+  const darasahInvalid = area === "DARASAH" && totalQty < 4;
+
+  const openToppingModal = (item: MenuItem) => {
+    const reqCount = Number(item.Jumlah_Topping) || 1;
+    if (reqCount === 1) {
+      const choco = availableToppings.find(
+        (tp) => tp.Nama_ID.toLowerCase().includes("coklat") || tp.ID === "TOP-1"
+      );
+      setSelectedToppings(choco ? [choco] : []);
+    } else if (reqCount >= availableToppings.length) {
+      setSelectedToppings(availableToppings.slice(0, reqCount));
     } else {
-      setChosenToppings([]);
+      setSelectedToppings([]);
     }
+    setToppingModalItem(item);
   };
 
   const toggleTopping = (top: ToppingItem) => {
-    if (!selectedItem) return;
-    const maxTop = Number(selectedItem.Jumlah_Topping) || 0;
-    if (maxTop === 1) return; // Paket 1 topping khusus Coklat
+    if (!toppingModalItem) return;
+    const maxCount = Number(toppingModalItem.Jumlah_Topping) || 1;
+    if (maxCount === 1) return;
 
-    const exists = chosenToppings.some((c) => c.ID === top.ID);
+    const exists = selectedToppings.some((x) => x.ID === top.ID);
     if (exists) {
-      setChosenToppings(chosenToppings.filter((c) => c.ID !== top.ID));
-    } else if (chosenToppings.length < maxTop) {
-      setChosenToppings([...chosenToppings, top]);
+      setSelectedToppings(selectedToppings.filter((x) => x.ID !== top.ID));
+    } else if (selectedToppings.length < maxCount) {
+      setSelectedToppings([...selectedToppings, top]);
     }
   };
 
   const isToppingValid = useMemo(() => {
-    if (!selectedItem) return false;
-    if (selectedItem.Tipe_Produk !== "MARTABAK_PAKET") return true;
-    const maxTop = Number(selectedItem.Jumlah_Topping);
-    if (chosenToppings.length !== maxTop) return false;
-    if (maxTop >= 2) {
-      return chosenToppings.some((c) => c.Jenis === "BASAH");
+    if (!toppingModalItem) return false;
+    const reqCount = Number(toppingModalItem.Jumlah_Topping) || 1;
+    if (selectedToppings.length !== reqCount) return false;
+    if (reqCount >= 2) {
+      return selectedToppings.some((tp) => String(tp.Jenis || "").toUpperCase() === "BASAH");
     }
     return true;
-  }, [selectedItem, chosenToppings]);
+  }, [toppingModalItem, selectedToppings]);
 
-  const handleAddToCart = () => {
-    if (!selectedItem || !isToppingValid) return;
-    const newItem: CartItem = {
-      cartId: `${selectedItem.ID}-${Date.now()}`,
-      menu: selectedItem,
-      toppings: chosenToppings,
-      note: itemNote.trim(),
-      qty: 1,
-    };
-    setCart([...cart, newItem]);
-    setSelectedItem(null);
+  const addItemToCart = (item: MenuItem, chosenToppings: ToppingItem[] = []) => {
+    const price = Number(item.Harga_LE) || 0;
+    const topIds = chosenToppings
+      .map((x) => x.ID)
+      .sort()
+      .join("-");
+    const cartKey = `${item.ID}__${topIds}`;
+
+    setCart((prev) => {
+      const idx = prev.findIndex((c) => c.cartKey === cartKey);
+      if (idx > -1) {
+        const updated = [...prev];
+        updated[idx] = { ...updated[idx], qty: updated[idx].qty + 1 };
+        return updated;
+      }
+      return [...prev, { cartKey, item, toppings: chosenToppings, qty: 1, priceLE: price }];
+    });
   };
 
-  const updateQty = (cartId: string, delta: number) => {
+  const updateCartQty = (cartKey: string, delta: number) => {
     setCart((prev) =>
       prev
-        .map((c) => (c.cartId === cartId ? { ...c, qty: c.qty + delta } : c))
+        .map((c) => (c.cartKey === cartKey ? { ...c, qty: c.qty + delta } : c))
         .filter((c) => c.qty > 0)
     );
   };
 
-  const totalPortions = cart.reduce((acc, c) => acc + c.qty, 0);
-  const subtotalLe = cart.reduce((acc, c) => acc + Number(c.menu.Harga_LE) * c.qty, 0);
-  const ongkirLe = zone === "DARASAH" ? 30 : 0;
-  const totalLe = subtotalLe + ongkirLe;
-  const estimasiIdr = Math.round(totalLe * kursIdr);
+  const handleBookServiceWA = (item: MenuItem) => {
+    const name = getItemName(item);
+    const msg =
+      lang === "EN"
+        ? `Hello Youfee Admin, I would like to inquire/book: *${name}* (${item.Kategori}). Could you share more details?`
+        : lang === "AR"
+        ? `مرحباً إدارة يوفي، أود الاستفسار أو الحجز لخدمة: *${name}* (${item.Kategori}). هل يمكن تزويدي بالتفاصيل؟`
+        : `Halo Admin Youfee, saya ingin tanya/booking untuk: *${name}* (${item.Kategori}). Boleh minta info rincian & ketersediaannya?`;
 
-  const darasahInvalid = zone === "DARASAH" && totalPortions < 4;
+    window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(msg)}`, "_blank");
+  };
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0 || darasahInvalid) return;
-    if (orderMode === "PO" && !poSchedule) return;
+    if (!customerName.trim() || !customerWa.trim() || !address.trim()) return;
+    if (orderMode === "PO" && !poSchedule.trim()) return;
 
-    setIsSubmitting(true);
+    setSubmitting(true);
 
-    const itemsText = cart
-      .map((c, idx) => {
-        const topText = c.toppings.length > 0 ? ` (${c.toppings.map((tp) => tp.Nama_ID).join(", ")})` : "";
-        const noteText = c.note ? ` [Catatan: ${c.note}]` : "";
-        return `${idx + 1}. ${c.menu.Nama_ID}${topText} x${c.qty} = ${Number(c.menu.Harga_LE) * c.qty} LE${noteText}`;
-      })
-      .join("\n");
+    const itemLines = cart.map((c, idx) => {
+      const topText =
+        c.toppings.length > 0 ? ` (${c.toppings.map((tp) => tp.Nama_ID).join(", ")})` : "";
+      return `${idx + 1}. ${c.item.Nama_ID}${topText} x${c.qty} = ${c.priceLE * c.qty} LE`;
+    });
+
+    const areaText =
+      area === "DARASAH" ? "Darasah (Ongkir 30 LE)" : "Wilayah Sekitar (Nasr City)";
 
     const payload = {
-      tipeOrder: orderMode,
-      jadwalPo: orderMode === "PO" ? poSchedule : "-",
-      nama: customerName,
-      noWa: waNumber,
-      wilayah: zone === "DARASAH" ? "Darasah & Sekitarnya" : "Wilayah Sekitar (Nasr City)",
-      alamat: address,
-      shareloc: shareloc || "-",
-      itemsText,
-      catatan: cart.map((c) => c.note).filter(Boolean).join(" | ") || "-",
-      metodeBayar: paymentMethod,
-      subtotalLe,
-      ongkirLe,
-      totalLe,
-      kurs: kursIdr,
-      estimasiIdr,
+      tipe_order: orderMode,
+      jadwal_antar_po: orderMode === "PO" ? poSchedule : "-",
+      nama_pemesan: customerName,
+      no_wa: customerWa,
+      wilayah: areaText,
+      detail_alamat_patokan: address,
+      link_shareloc: shareloc || "-",
+      item_pesanan: itemLines.join("\n"),
+      catatan: notes || "-",
+      metode_bayar: paymentMethod,
+      subtotal_le: subtotalLE,
+      ongkir_le: shippingLE,
+      total_le: totalLE,
+      kurs_dipakai: kursIdr,
+      estimasi_idr: estIDR
     };
 
-    // 1. Rekam ke Google Sheets (Rekap_Pesanan)
     try {
-      await fetch(SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload),
-      });
+      if (SCRIPT_URL) {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      }
     } catch (err) {
-      console.error("Gagal mencatat ke Sheets, tetap lanjut ke WhatsApp:", err);
+      console.error("Log order error:", err);
     }
 
-    // 2. Format pesan WhatsApp
-    const waAdmin = String(settings.wa_admin || "6282124859504").replace(/[^0-9]/g, "");
-    const headerMode = orderMode === "PO" ? `*PRE-ORDER (PO) YOUFEE*\nJadwal Antar PO: ${poSchedule}\n_(Menunggu konfirmasi ketersediaan stok admin)_` : `*PESANAN BARU YOUFEE*`;
-    const ongkirText = zone === "DARASAH" ? "30 LE" : "Menyesuaikan tarif standar pentausil";
-    const transferNote =
-      paymentMethod !== "Tunai / Cash"
-        ? `\nEstimasi Rupiah: Rp ${estimasiIdr.toLocaleString("id-ID")} (Kurs ${kursIdr})\n_(Mohon info nomor rekening admin)_`
-        : "";
+    const waMessage = [
+      `*PESANAN BARU YOUFEE (${orderMode})*`,
+      orderMode === "PO" ? `📅 Jadwal PO: ${poSchedule}` : "",
+      `👤 Nama: ${customerName}`,
+      `📱 No WA: ${customerWa}`,
+      `📍 Wilayah: ${areaText}`,
+      `🏠 Alamat: ${address}`,
+      shareloc ? `🗺️ Shareloc: ${shareloc}` : "",
+      "",
+      `*Daftar Pesanan:*`,
+      ...itemLines,
+      "",
+      `📝 Catatan: ${notes || "-"}`,
+      `💳 Bayar: ${paymentMethod}`,
+      `Subtotal: ${subtotalLE} LE`,
+      `Ongkir: ${shippingLE} LE`,
+      `*Total: ${totalLE} LE* (≈ Rp ${estIDR.toLocaleString("id-ID")})`
+    ]
+      .filter(Boolean)
+      .join("\n");
 
-    const waMessage = `${headerMode}
-
-*Data Pemesan:*
-Nama: ${customerName}
-No. WA: ${waNumber}
-Wilayah: ${payload.wilayah}
-Alamat & Patokan: ${address}
-Shareloc: ${shareloc || "-"}
-
-*Detail Pesanan:*
-${itemsText}
-
-*Rincian Biaya:*
-Subtotal: ${subtotalLe} LE
-Ongkir Tausil: ${ongkirText}
-Total: ${totalLe} LE
-Metode Bayar: ${paymentMethod}${transferNote}`;
-
-    const waUrl = `https://wa.me/${waAdmin}?text=${encodeURIComponent(waMessage)}`;
-    setIsSubmitting(false);
+    setSubmitting(false);
     setCart([]);
-    setIsCartOpen(false);
-    window.open(waUrl, "_blank");
+    setCartOpen(false);
+    window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(waMessage)}`, "_blank");
   };
 
   return (
-    <div dir={isRtl ? "rtl" : "ltr"} className="min-h-screen bg-[#FFFEEC] text-[#1E1B2E] pb-28">
+    <div
+      dir={isRtl ? "rtl" : "ltr"}
+      className="min-h-screen bg-[#FFFEEC] text-[#231F20] pb-28 font-sans"
+    >
       {/* HEADER */}
-      <header className="sticky top-0 z-30 bg-[#FFFEEC]/95 backdrop-blur border-b border-[#E8E5D3]">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 bg-[#FFFEEC]/95 backdrop-blur border-b border-[#A88AED]/20 px-4 py-3">
+        <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <img
-              src="/images/logo.png"
-              alt="Youfee"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = "none";
-              }}
-              className="w-10 h-10 rounded-full object-cover border-2 border-[#A88AED]"
-            />
+            <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-[#A88AED] bg-white flex items-center justify-center shrink-0">
+              {!logoError ? (
+                <img
+                  src="/image/logo.jpg"
+                  alt="Youfee"
+                  className="w-full h-full object-cover"
+                  onError={() => setLogoError(true)}
+                />
+              ) : (
+                <span className="font-bold text-sm text-[#A88AED]">YF</span>
+              )}
+            </div>
             <div>
-              <h1 className="text-xl font-extrabold tracking-tight text-[#1E1B2E]">Youfee</h1>
-              <p className="text-xs font-medium text-[#5D3FD3]">{t.tagline}</p>
+              <h1 className="text-xl font-extrabold leading-tight">Youfee</h1>
+              <p className="text-xs text-[#6B4EFF] font-medium">{t.subtitle}</p>
             </div>
           </div>
 
-          {/* Language Switcher */}
-          <div className="flex items-center gap-1 bg-white border border-[#E8E5D3] rounded-full p-1">
-            {(["id", "en", "ar"] as Lang[]).map((l) => (
+          <div className="flex items-center bg-white rounded-full p-1 shadow-sm border border-[#A88AED]/20">
+            {(["ID", "EN", "AR"] as Lang[]).map((code) => (
               <button
-                key={l}
-                onClick={() => setLang(l)}
+                key={code}
+                onClick={() => setLang(code)}
                 className={`px-2.5 py-1 rounded-full text-xs font-bold transition ${
-                  lang === l ? "bg-[#A88AED] text-white" : "text-[#1E1B2E] hover:bg-[#FFFEEC]"
+                  lang === code ? "bg-[#A88AED] text-white" : "text-gray-600 hover:text-black"
                 }`}
               >
-                {l.toUpperCase()}
+                {code}
               </button>
             ))}
           </div>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 pt-5 space-y-5">
-        {/* STATUS & JADWAL BANNER */}
-        <section className="rounded-2xl bg-[#A88AED] text-white p-5 shadow-sm relative overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-extrabold bg-[#CBD83B] text-[#262B05]">
-                <span className={`w-2 h-2 rounded-full ${isStoreOpen ? "bg-green-700" : "bg-red-600"}`} />
-                {isStoreOpen ? t.open : t.closed}
-              </div>
-              <div className="flex items-center gap-2 text-sm font-semibold pt-1">
-                <Clock className="w-4 h-4 shrink-0" />
-                <span>
-                  {settings.hari_buka || "Senin - Minggu"} • {settings.jam_buka || "20:00 - Habis"}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-xs opacity-95">
-                <MapPin className="w-4 h-4 shrink-0" />
-                <span>Tausil Only • Ujung Asyir (dekat Tabbah)</span>
-              </div>
-            </div>
-
+      <main className="max-w-xl mx-auto px-4 pt-4 space-y-4">
+        {/* STATUS BANNER */}
+        <section className="rounded-3xl bg-[#A88AED] text-white p-5 shadow-md space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${
+                isStoreOpen ? "bg-[#CBD83B] text-[#231F20]" : "bg-red-500 text-white"
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${isStoreOpen ? "bg-green-700" : "bg-white"}`}
+              />
+              {isStoreOpen ? t.open : t.closed}
+            </span>
             {settings.link_grup && (
               <a
                 href={settings.link_grup}
                 target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-[#1E1B2E] text-xs font-bold hover:bg-[#FFFEEC] transition shadow-sm"
+                rel="noreferrer"
+                className="text-xs font-bold bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded-full transition"
               >
-                <Users className="w-4 h-4 text-[#5D3FD3]" />
-                {t.joinGroup}
+                💬 {t.joinGroup}
               </a>
             )}
           </div>
 
-          {!isStoreOpen && settings.pesan_tutup && (
-            <div className="mt-4 p-3 rounded-xl bg-[#1E1B2E]/20 text-xs leading-relaxed border border-white/20">
-              {settings.pesan_tutup}
-            </div>
+          <div className="text-sm font-semibold space-y-1">
+            <p>
+              🕒 {settings.hari_buka || "Senin - Minggu"} • {settings.jam_buka || "20:00 - Habis"}
+            </p>
+            <p className="text-white/90 text-xs">📍 {t.location}</p>
+          </div>
+
+          {!isStoreOpen && (
+            <p className="text-xs bg-black/20 rounded-xl p-2.5 leading-relaxed">
+              {settings.pesan_tutup || t.closedNotice}
+            </p>
           )}
         </section>
 
-        {/* MODE REGULER vs PRE-ORDER */}
-        {isPoEnabled && (
-          <div className="bg-white border border-[#E8E5D3] rounded-2xl p-2 flex gap-2">
+        {/* MODE ORDER TOGGLE */}
+        <section className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-[#A88AED]/20">
+          <button
+            onClick={() => setOrderMode("REGULER")}
+            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
+              orderMode === "REGULER"
+                ? "bg-[#CBD83B] text-[#231F20] shadow-sm"
+                : "text-gray-600 hover:bg-gray-50"
+            }`}
+          >
+            {t.reguler}
+          </button>
+          <button
+            onClick={() => isPoEnabled && setOrderMode("PO")}
+            disabled={!isPoEnabled}
+            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
+              orderMode === "PO"
+                ? "bg-[#CBD83B] text-[#231F20] shadow-sm"
+                : "text-gray-600 hover:bg-gray-50"
+            } ${!isPoEnabled ? "opacity-40 cursor-not-allowed" : ""}`}
+          >
+            📅 {t.po}
+          </button>
+        </section>
+
+        {/* 4 MAIN CATEGORY TABS */}
+        <nav className="flex border-b border-[#A88AED]/25 gap-5 overflow-x-auto no-scrollbar">
+          {(["MARTABAK", "JAJANAN", "CATERING", "JASA"] as MainTab[]).map((tabKey) => (
             <button
-              onClick={() => setOrderMode("REGULER")}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
-                orderMode === "REGULER"
-                  ? "bg-[#CBD83B] text-[#262B05] shadow-sm"
-                  : "text-[#1E1B2E]/70 hover:bg-[#FFFEEC]"
+              key={tabKey}
+              onClick={() => setActiveTab(tabKey)}
+              className={`pb-2.5 text-sm font-bold border-b-2 whitespace-nowrap transition ${
+                activeTab === tabKey
+                  ? "border-[#6B4EFF] text-[#6B4EFF]"
+                  : "border-transparent text-gray-500 hover:text-[#231F20]"
               }`}
             >
-              {t.orderModeReg}
+              {t.tabs[tabKey]}
             </button>
+          ))}
+        </nav>
+
+        {/* PANDUAN & INFO KHUSUS MARTABAK (Hanya muncul di dalam tab Menu Martabak) */}
+        {activeTab === "MARTABAK" && (
+          <div className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm">
             <button
-              onClick={() => setOrderMode("PO")}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition ${
-                orderMode === "PO"
-                  ? "bg-[#A88AED] text-white shadow-sm"
-                  : "text-[#1E1B2E]/70 hover:bg-[#FFFEEC]"
-              }`}
+              type="button"
+              onClick={() => setShowMartabakGuide((prev) => !prev)}
+              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#6B4EFF] hover:bg-[#A88AED]/5 transition"
             >
-              <CalendarClock className="w-4 h-4" />
-              {t.orderModePo}
+              <span>ℹ️ {t.martabakGuideBtn}</span>
+              <span className="text-sm">{showMartabakGuide ? "▲" : "▼"}</span>
             </button>
+            {showMartabakGuide && (
+              <div className="px-4 pb-4 pt-1 border-t border-[#A88AED]/15">
+                <ul className="space-y-2 text-xs text-gray-700 list-disc ps-4">
+                  {t.guidePoints.map((pt, i) => (
+                    <li key={i} className="leading-relaxed">
+                      {pt}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
 
-        {orderMode === "PO" && (
-          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#A88AED]/15 border border-[#A88AED]/40 text-xs font-medium text-[#1E1B2E]">
-            <AlertCircle className="w-4 h-4 text-[#5D3FD3] shrink-0 mt-0.5" />
-            <span>{t.poNotice}</span>
-          </div>
-        )}
+        {/* MENU / SERVICE LIST */}
+        {loading ? (
+          <div className="text-center py-12 text-sm text-gray-500">{t.loading}</div>
+        ) : filteredMenu.length === 0 ? (
+          <div className="text-center py-12 text-sm text-gray-500">{t.emptyMenu}</div>
+        ) : (
+          <div className="space-y-3">
+            {filteredMenu.map((item) => {
+              const available = String(item.Tersedia || "YA").toUpperCase() === "YA";
+              const tipe = String(item.Tipe_Produk || "BIASA").toUpperCase();
+              const price = Number(item.Harga_LE) || 0;
+              const isService = tipe === "JASA_WA" || activeTab === "CATERING" || activeTab === "JASA";
+              const isMartabak = tipe === "MARTABAK_PAKET" || activeTab === "MARTABAK";
 
-        {/* TAB NAVIGASI MENU vs INFO */}
-        <div className="flex border-b border-[#E8E5D3] gap-6">
-          <button
-            onClick={() => setActiveTab("menu")}
-            className={`pb-2.5 text-sm font-extrabold border-b-2 transition ${
-              activeTab === "menu" ? "border-[#5D3FD3] text-[#5D3FD3]" : "border-transparent text-[#1E1B2E]/60"
-            }`}
-          >
-            {t.menuTitle}
-          </button>
-          <button
-            onClick={() => setActiveTab("info")}
-            className={`pb-2.5 text-sm font-extrabold border-b-2 flex items-center gap-1.5 transition ${
-              activeTab === "info" ? "border-[#5D3FD3] text-[#5D3FD3]" : "border-transparent text-[#1E1B2E]/60"
-            }`}
-          >
-            <Info className="w-4 h-4" />
-            {t.infoTitle}
-          </button>
-        </div>
+              return (
+                <div
+                  key={item.ID}
+                  className={`bg-white rounded-2xl p-4 shadow-sm border border-[#A88AED]/20 flex gap-3.5 ${
+                    !available ? "opacity-60" : ""
+                  }`}
+                >
+                  {item.URL_Foto && (
+                    <img
+                      src={item.URL_Foto}
+                      alt={getItemName(item)}
+                      className="w-20 h-20 rounded-xl object-cover bg-[#FFFEEC] shrink-0"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).style.display = "none";
+                      }}
+                    />
+                  )}
 
-        {/* KONTEN MENU */}
-        {activeTab === "menu" ? (
-          loading ? (
-            <div className="py-12 text-center text-sm font-medium text-[#5D3FD3]">Memuat menu Youfee...</div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {menu.map((item) => {
-                const available = String(item.Tersedia).toUpperCase() === "YA";
-                const disabled = !canOrderNow || !available;
-                return (
-                  <div
-                    key={item.ID}
-                    className="bg-white border border-[#E8E5D3] rounded-2xl overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition"
-                  >
+                  <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
                     <div>
-                      <div className="h-40 bg-[#A88AED]/15 relative flex items-center justify-center overflow-hidden">
-                        <img
-                          src={item.URL_Foto}
-                          alt={getMenuName(item)}
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = "none";
-                          }}
-                          className="w-full h-full object-cover"
-                        />
-                        <Sparkles className="w-8 h-8 text-[#A88AED]/50 absolute -z-0" />
-                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#CBD83B] text-[#262B05] shadow-xs">
-                          {item.Harga_LE} LE
-                        </span>
-                      </div>
-                      <div className="p-4">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#5D3FD3]">
+                      <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                        <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#A88AED]/15 text-[#6B4EFF]">
                           {item.Kategori}
                         </span>
-                        <h3 className="text-base font-extrabold text-[#1E1B2E] mt-0.5">{getMenuName(item)}</h3>
-                        <p className="text-xs text-[#1E1B2E]/75 mt-1.5 leading-relaxed">{getMenuDesc(item)}</p>
+                        {isService && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CBD83B]/40 text-[#231F20]">
+                            WhatsApp
+                          </span>
+                        )}
                       </div>
+                      <h3 className="font-bold text-sm leading-snug">{getItemName(item)}</h3>
+                      <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">
+                        {getItemDesc(item)}
+                      </p>
                     </div>
 
-                    <div className="px-4 pb-4">
-                      <button
-                        disabled={disabled}
-                        onClick={() => openItemModal(item)}
-                        className={`w-full py-2.5 rounded-xl text-xs font-extrabold transition ${
-                          disabled
-                            ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                            : "bg-[#CBD83B] text-[#262B05] hover:brightness-95 active:scale-[0.99]"
-                        }`}
-                      >
-                        {!available ? t.soldOut : !canOrderNow ? t.closedBtn : t.add}
-                      </button>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div>
+                        {price > 0 ? (
+                          <>
+                            <p className="font-extrabold text-sm text-[#231F20]">{price} LE</p>
+                            <p className="text-[10px] text-gray-500">
+                              ≈ Rp {(price * kursIdr).toLocaleString("id-ID")}
+                            </p>
+                          </>
+                        ) : (
+                          <p className="font-bold text-xs text-[#6B4EFF]">{t.priceTbd}</p>
+                        )}
+                      </div>
+
+                      {!available ? (
+                        <span className="text-xs font-bold text-red-500">{t.unavailable}</span>
+                      ) : isService || price <= 0 ? (
+                        <button
+                          onClick={() => setDetailModalItem(item)}
+                          className="px-3 py-1.5 rounded-xl bg-[#A88AED] hover:bg-[#9370e5] text-white text-xs font-bold transition"
+                        >
+                          {isService ? t.viewDetail : t.askPrice}
+                        </button>
+                      ) : !canOrderFood ? (
+                        <span className="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-500 text-xs font-bold">
+                          {t.closedBtn}
+                        </span>
+                      ) : isMartabak ? (
+                        <button
+                          onClick={() => openToppingModal(item)}
+                          className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition"
+                        >
+                          {t.chooseTopping}
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => addItemToCart(item)}
+                          className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition"
+                        >
+                          {t.addToCart}
+                        </button>
+                      )}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )
-        ) : (
-          /* KONTEN PANDUAN & INFO */
-          <div className="space-y-4">
-            <div className="bg-white border border-[#E8E5D3] rounded-2xl p-5 space-y-2.5">
-              <h3 className="font-extrabold text-sm text-[#5D3FD3] flex items-center gap-2">
-                <Clock className="w-4 h-4" /> {t.sopTitle}
-              </h3>
-              <ul className="text-xs space-y-2 text-[#1E1B2E]/85 list-disc ps-4 leading-relaxed">
-                <li>{t.sop1}</li>
-                <li>{t.sop2}</li>
-                <li>{t.sop3}</li>
-              </ul>
-            </div>
-
-            <div className="bg-white border border-[#E8E5D3] rounded-2xl p-5 space-y-2.5">
-              <h3 className="font-extrabold text-sm text-[#5D3FD3] flex items-center gap-2">
-                <MapPin className="w-4 h-4" /> {t.zoneTitle}
-              </h3>
-              <ul className="text-xs space-y-2 text-[#1E1B2E]/85 list-disc ps-4 leading-relaxed">
-                <li>{t.zoneInfo1}</li>
-                <li>{t.zoneInfo2}</li>
-              </ul>
-            </div>
-
-            <div className="bg-white border border-[#E8E5D3] rounded-2xl p-5 space-y-2.5">
-              <h3 className="font-extrabold text-sm text-[#5D3FD3] flex items-center gap-2">
-                <CreditCard className="w-4 h-4" /> {t.payTitle}
-              </h3>
-              <ul className="text-xs space-y-2 text-[#1E1B2E]/85 list-disc ps-4 leading-relaxed">
-                <li>{t.payInfo1}</li>
-                <li>{t.payInfo2}</li>
-              </ul>
-            </div>
-
-            <div className="bg-white border border-[#E8E5D3] rounded-2xl p-5 space-y-2.5">
-              <h3 className="font-extrabold text-sm text-[#5D3FD3] flex items-center gap-2">
-                <ThermometerSun className="w-4 h-4" /> {t.storageTitle}
-              </h3>
-              <ul className="text-xs space-y-2 text-[#1E1B2E]/85 list-disc ps-4 leading-relaxed">
-                <li>{t.storage1}</li>
-                <li>{t.storage2}</li>
-                <li>{t.storage3}</li>
-              </ul>
-            </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </main>
 
-      {/* FLOATING CART BUTTON */}
-      {cart.length > 0 && (
+      {/* FLOATING CART BAR */}
+      {totalQty > 0 && (
         <div className="fixed bottom-4 inset-x-0 px-4 z-40">
           <button
-            onClick={() => setIsCartOpen(true)}
-            className="max-w-3xl mx-auto w-full bg-[#1E1B2E] text-white rounded-2xl px-5 py-3.5 shadow-xl flex items-center justify-between hover:bg-[#2c2842] transition"
+            onClick={() => setCartOpen(true)}
+            className="max-w-xl mx-auto w-full bg-[#231F20] text-[#FFFEEC] rounded-2xl px-4 py-3.5 shadow-xl flex items-center justify-between"
           >
-            <div className="flex items-center gap-3">
-              <span className="bg-[#CBD83B] text-[#262B05] font-extrabold text-xs px-2.5 py-1 rounded-lg">
-                {totalPortions}x
+            <div className="flex items-center gap-2.5">
+              <span className="bg-[#CBD83B] text-[#231F20] font-extrabold text-xs px-2.5 py-1 rounded-full">
+                {totalQty}
               </span>
-              <span className="text-sm font-bold flex items-center gap-1.5">
-                <ShoppingBag className="w-4 h-4 text-[#CBD83B]" />
-                {t.cartTitle}
-              </span>
+              <span className="font-bold text-sm">{t.viewCart}</span>
             </div>
-            <span className="text-sm font-extrabold text-[#CBD83B]">{subtotalLe} LE</span>
+            <div className="text-end">
+              <p className="font-extrabold text-sm">{subtotalLE} LE</p>
+              <p className="text-[10px] text-[#CBD83B]">
+                ≈ Rp {(subtotalLE * kursIdr).toLocaleString("id-ID")}
+              </p>
+            </div>
           </button>
         </div>
       )}
 
-      {/* MODAL PILIH TOPPING */}
-      {selectedItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-[#FFFEEC] w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto space-y-4">
+      {/* TOPPING MODAL */}
+      {toppingModalItem && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4">
+          <div className="bg-[#FFFEEC] w-full max-w-md rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h3 className="font-extrabold text-lg text-[#1E1B2E]">{getMenuName(selectedItem)}</h3>
-                <p className="text-xs font-bold text-[#5D3FD3]">{selectedItem.Harga_LE} LE</p>
+                <h3 className="font-extrabold text-base">{t.toppingTitle}</h3>
+                <p className="text-xs text-gray-600">{getItemName(toppingModalItem)}</p>
               </div>
-              <button onClick={() => setSelectedItem(null)} className="p-1.5 rounded-full bg-white border border-[#E8E5D3]">
-                <X className="w-4 h-4" />
+              <button
+                onClick={() => setToppingModalItem(null)}
+                className="text-sm font-bold px-2.5 py-1 rounded-full bg-white"
+              >
+                ✕
               </button>
             </div>
 
-            {selectedItem.Tipe_Produk === "MARTABAK_PAKET" && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span>
-                    {t.selectToppings} ({chosenToppings.length}/{selectedItem.Jumlah_Topping})
-                  </span>
-                </div>
+            <p className="text-xs bg-[#A88AED]/15 text-[#5235c9] p-2.5 rounded-xl font-medium">
+              {Number(toppingModalItem.Jumlah_Topping) === 1
+                ? t.toppingHintSingle
+                : t.toppingHintMulti(Number(toppingModalItem.Jumlah_Topping) || 2)}
+            </p>
 
-                <p className="text-[11px] bg-[#A88AED]/15 text-[#1E1B2E] p-2.5 rounded-xl font-medium">
-                  {Number(selectedItem.Jumlah_Topping) === 1 ? t.chocOnlyRule : t.wetRule}
-                </p>
-
-                {/* Basah & Kering */}
-                {(["BASAH", "KERING"] as const).map((jenis) => (
-                  <div key={jenis} className="space-y-1.5">
-                    <p className="text-xs font-bold text-[#5D3FD3]">
-                      {jenis === "BASAH" ? t.wetTopping : t.dryTopping}
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {toppings
-                        .filter((tp) => tp.Jenis === jenis && String(tp.Tersedia).toUpperCase() === "YA")
-                        .map((tp) => {
-                          const checked = chosenToppings.some((c) => c.ID === tp.ID);
-                          const locked = Number(selectedItem.Jumlah_Topping) === 1;
-                          return (
-                            <button
-                              key={tp.ID}
-                              type="button"
-                              disabled={locked}
-                              onClick={() => toggleTopping(tp)}
-                              className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between transition ${
-                                checked
-                                  ? "bg-[#A88AED] text-white border-[#A88AED]"
-                                  : "bg-white text-[#1E1B2E] border-[#E8E5D3]"
-                              } ${locked ? "opacity-80 cursor-not-allowed" : ""}`}
-                            >
-                              <span>{getToppingName(tp)}</span>
-                              {checked && <Check className="w-3.5 h-3.5" />}
-                            </button>
-                          );
-                        })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#1E1B2E]">{t.noteLabel}</label>
-              <textarea
-                rows={2}
-                value={itemNote}
-                onChange={(e) => setItemNote(e.target.value)}
-                placeholder={t.notePlaceholder}
-                className="w-full rounded-xl bg-white border border-[#E8E5D3] p-2.5 text-xs focus:outline-none focus:border-[#5D3FD3]"
-              />
+            <div className="space-y-2">
+              {availableToppings.map((top) => {
+                const checked = selectedToppings.some((x) => x.ID === top.ID);
+                const isWet = String(top.Jenis || "").toUpperCase() === "BASAH";
+                return (
+                  <button
+                    key={top.ID}
+                    type="button"
+                    onClick={() => toggleTopping(top)}
+                    className={`w-full flex items-center justify-between p-3 rounded-xl border text-sm font-semibold transition ${
+                      checked
+                        ? "bg-[#A88AED] text-white border-[#A88AED]"
+                        : "bg-white text-[#231F20] border-gray-200"
+                    }`}
+                  >
+                    <span>{getToppingName(top)}</span>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        checked
+                          ? "bg-white/25 text-white"
+                          : isWet
+                          ? "bg-[#CBD83B]/50 text-[#231F20]"
+                          : "bg-gray-100 text-gray-600"
+                      }`}
+                    >
+                      {isWet ? t.wetBadge : t.dryBadge}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <button
               disabled={!isToppingValid}
-              onClick={handleAddToCart}
-              className={`w-full py-3 rounded-xl text-sm font-extrabold transition ${
-                isToppingValid
-                  ? "bg-[#CBD83B] text-[#262B05] hover:brightness-95"
-                  : "bg-gray-200 text-gray-500 cursor-not-allowed"
-              }`}
+              onClick={() => {
+                addItemToCart(toppingModalItem, selectedToppings);
+                setToppingModalItem(null);
+              }}
+              className="w-full py-3 rounded-2xl bg-[#CBD83B] text-[#231F20] font-extrabold text-sm disabled:opacity-40"
             >
-              {t.addToCart}
+              {t.confirmAdd} ({selectedToppings.length}/{Number(toppingModalItem.Jumlah_Topping) || 1})
             </button>
           </div>
         </div>
       )}
 
-      {/* MODAL CHECKOUT */}
-      {isCartOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-[#FFFEEC] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-lg text-[#1E1B2E]">{t.cartTitle}</h3>
-              <button onClick={() => setIsCartOpen(false)} className="p-1.5 rounded-full bg-white border border-[#E8E5D3]">
-                <X className="w-4 h-4" />
+      {/* DETAIL / SOP / BOOKING WA MODAL */}
+      {detailModalItem && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4">
+          <div className="bg-[#FFFEEC] w-full max-w-md rounded-3xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#A88AED]/15 text-[#6B4EFF]">
+                  {detailModalItem.Kategori}
+                </span>
+                <h3 className="font-extrabold text-base mt-1">{getItemName(detailModalItem)}</h3>
+              </div>
+              <button
+                onClick={() => setDetailModalItem(null)}
+                className="text-sm font-bold px-2.5 py-1 rounded-full bg-white"
+              >
+                ✕
               </button>
             </div>
 
-            {/* Daftar Item */}
-            <div className="space-y-2.5">
+            <div className="bg-white rounded-2xl p-4 border border-[#A88AED]/20 space-y-2 text-sm text-gray-700">
+              <p className="font-bold text-xs text-[#6B4EFF]">{t.detailTitle}</p>
+              <p className="whitespace-pre-line leading-relaxed">
+                {detailModalItem.Detail_SOP || getItemDesc(detailModalItem)}
+              </p>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => setDetailModalItem(null)}
+                className="px-4 py-3 rounded-2xl bg-white border border-gray-200 text-xs font-bold"
+              >
+                {t.close}
+              </button>
+              <button
+                onClick={() => handleBookServiceWA(detailModalItem)}
+                className="flex-1 py-3 rounded-2xl bg-[#CBD83B] text-[#231F20] font-extrabold text-sm"
+              >
+                💬 {t.bookViaWa}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CART & CHECKOUT MODAL */}
+      {cartOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-3">
+          <div className="bg-[#FFFEEC] w-full max-w-lg rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="font-extrabold text-base">{t.checkoutTitle}</h3>
+              <button
+                onClick={() => setCartOpen(false)}
+                className="text-sm font-bold px-2.5 py-1 rounded-full bg-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Cart Items */}
+            <div className="space-y-2">
               {cart.map((c) => (
-                <div key={c.cartId} className="bg-white border border-[#E8E5D3] rounded-xl p-3 flex justify-between gap-3">
-                  <div className="text-xs space-y-0.5">
-                    <p className="font-extrabold text-[#1E1B2E]">{getMenuName(c.menu)}</p>
+                <div
+                  key={c.cartKey}
+                  className="bg-white rounded-2xl p-3 border border-[#A88AED]/20 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-xs truncate">{getItemName(c.item)}</p>
                     {c.toppings.length > 0 && (
-                      <p className="text-[#5D3FD3] font-medium">
+                      <p className="text-[11px] text-gray-500">
                         {c.toppings.map((tp) => getToppingName(tp)).join(", ")}
                       </p>
                     )}
-                    {c.note && <p className="text-[#1E1B2E]/60 italic">"{c.note}"</p>}
-                    <p className="font-bold pt-1">{Number(c.menu.Harga_LE) * c.qty} LE</p>
+                    <p className="text-xs font-extrabold text-[#6B4EFF] mt-0.5">
+                      {c.priceLE * c.qty} LE
+                    </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
-                      onClick={() => updateQty(c.cartId, -1)}
-                      className="w-7 h-7 rounded-lg bg-[#FFFEEC] border border-[#E8E5D3] flex items-center justify-center"
+                      onClick={() => updateCartQty(c.cartKey, -1)}
+                      className="w-7 h-7 rounded-full bg-gray-100 font-bold text-sm"
                     >
-                      <Minus className="w-3.5 h-3.5" />
+                      −
                     </button>
-                    <span className="text-xs font-extrabold w-4 text-center">{c.qty}</span>
+                    <span className="text-xs font-bold w-4 text-center">{c.qty}</span>
                     <button
-                      onClick={() => updateQty(c.cartId, 1)}
-                      className="w-7 h-7 rounded-lg bg-[#CBD83B] text-[#262B05] flex items-center justify-center"
+                      onClick={() => updateCartQty(c.cartKey, 1)}
+                      className="w-7 h-7 rounded-full bg-[#CBD83B] font-bold text-sm"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      +
                     </button>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Form Checkout */}
-            <form onSubmit={handleCheckout} className="space-y-3 text-xs">
+            {/* Checkout Form */}
+            <form onSubmit={handleCheckout} className="space-y-3 text-sm">
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.nameLabel}</label>
+                <input
+                  required
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.waLabel}</label>
+                <input
+                  required
+                  value={customerWa}
+                  onChange={(e) => setCustomerWa(e.target.value)}
+                  placeholder="08xx / +20xx"
+                  className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
+                />
+              </div>
+
               {orderMode === "PO" && (
-                <div className="space-y-1">
-                  <label className="font-bold text-[#5D3FD3]">{t.poScheduleLabel} *</label>
+                <div>
+                  <label className="block text-xs font-bold mb-1">{t.poScheduleLabel}</label>
                   <input
-                    type="datetime-local"
                     required
                     value={poSchedule}
                     onChange={(e) => setPoSchedule(e.target.value)}
-                    className="w-full rounded-xl bg-white border border-[#A88AED] p-2.5"
+                    placeholder="Contoh: Besok jam 20:30"
+                    className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
                   />
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="font-bold">{t.customerName} *</label>
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    className="w-full rounded-xl bg-white border border-[#E8E5D3] p-2.5"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-bold">{t.waNumber} *</label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="08xx / +20xx"
-                    value={waNumber}
-                    onChange={(e) => setWaNumber(e.target.value)}
-                    className="w-full rounded-xl bg-white border border-[#E8E5D3] p-2.5"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-bold">{t.deliveryZone} *</label>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.areaLabel}</label>
                 <select
-                  value={zone}
-                  onChange={(e) => setZone(e.target.value as "SEKITAR" | "DARASAH")}
-                  className="w-full rounded-xl bg-white border border-[#E8E5D3] p-2.5 font-medium"
+                  value={area}
+                  onChange={(e) => setArea(e.target.value as "NASR" | "DARASAH")}
+                  className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
                 >
-                  <option value="SEKITAR">{t.zoneNear}</option>
-                  <option value="DARASAH">{t.zoneDarasah}</option>
+                  <option value="NASR">{t.areaNasr}</option>
+                  <option value="DARASAH">{t.areaDarasah}</option>
                 </select>
                 {darasahInvalid && (
-                  <p className="text-red-600 font-bold text-[11px] pt-1">{t.darasahError}</p>
+                  <p className="text-xs text-red-600 font-semibold mt-1">{t.darasahWarning}</p>
                 )}
               </div>
 
-              <div className="space-y-1">
-                <label className="font-bold">{t.addressLabel} *</label>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.addressLabel}</label>
                 <textarea
-                  rows={2}
                   required
+                  rows={2}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-xl bg-white border border-[#E8E5D3] p-2.5"
+                  className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="font-bold">{t.sharelocLabel} {zone === "DARASAH" && "*"}</label>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.sharelocLabel}</label>
                 <input
-                  type="url"
-                  required={zone === "DARASAH"}
-                  placeholder="https://maps.google.com/..."
                   value={shareloc}
                   onChange={(e) => setShareloc(e.target.value)}
-                  className="w-full rounded-xl bg-white border border-[#E8E5D3] p-2.5"
+                  placeholder="https://maps.app.goo.gl/..."
+                  className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="font-bold">{t.paymentMethod} *</label>
-                <div className="space-y-1.5">
-                  {(
-                    [
-                      { val: "Tunai / Cash", label: t.payCash },
-                      { val: "Transfer DANA", label: t.payDana },
-                      { val: "Transfer SeaBank", label: t.paySeabank },
-                    ] as const
-                  ).map((opt) => (
-                    <label
-                      key={opt.val}
-                      className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer ${
-                        paymentMethod === opt.val ? "bg-[#A88AED]/15 border-[#A88AED]" : "bg-white border-[#E8E5D3]"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="payment"
-                        checked={paymentMethod === opt.val}
-                        onChange={() => setPaymentMethod(opt.val)}
-                      />
-                      <span className="font-medium">{opt.label}</span>
-                    </label>
-                  ))}
-                </div>
-                <p className="text-[11px] text-[#1E1B2E]/65">{t.noQris}</p>
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.paymentLabel}</label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
+                >
+                  <option value="Tunai / Cash">Tunai / Cash (LE)</option>
+                  <option value="Transfer IDR">Transfer IDR</option>
+                  <option value="InstaPay">InstaPay</option>
+                </select>
               </div>
 
-              {/* Ringkasan Harga */}
-              <div className="bg-white border border-[#E8E5D3] rounded-xl p-3.5 space-y-1.5">
+              <div>
+                <label className="block text-xs font-bold mb-1">{t.notesLabel}</label>
+                <input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
+                />
+              </div>
+
+              {/* Totals */}
+              <div className="bg-white rounded-2xl p-3.5 border border-[#A88AED]/20 space-y-1 text-xs">
                 <div className="flex justify-between">
                   <span>{t.subtotal}</span>
-                  <span className="font-bold">{subtotalLe} LE</span>
+                  <span className="font-bold">{subtotalLE} LE</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>{t.deliveryFee}</span>
-                  <span className="font-bold">{zone === "DARASAH" ? "30 LE" : t.deliveryStandard}</span>
+                  <span>{t.shipping}</span>
+                  <span className="font-bold">{shippingLE} LE</span>
                 </div>
-                <div className="border-t border-[#E8E5D3] pt-2 flex justify-between text-sm font-extrabold">
+                <div className="flex justify-between text-sm font-extrabold pt-1 border-t">
                   <span>{t.total}</span>
-                  <span className="text-[#5D3FD3]">{totalLe} LE</span>
+                  <span>{totalLE} LE</span>
                 </div>
-                {paymentMethod !== "Tunai / Cash" && (
-                  <div className="flex justify-between text-[11px] text-[#1E1B2E]/75">
-                    <span>
-                      {t.estIdr} ({t.rateNote}: {kursIdr})
-                    </span>
-                    <span className="font-bold">Rp {estimasiIdr.toLocaleString("id-ID")}</span>
-                  </div>
-                )}
+                <div className="flex justify-between text-[#6B4EFF] font-semibold">
+                  <span>{t.estIdr}</span>
+                  <span>Rp {estIDR.toLocaleString("id-ID")}</span>
+                </div>
               </div>
 
               <button
                 type="submit"
-                disabled={isSubmitting || darasahInvalid}
-                className={`w-full py-3.5 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition ${
-                  isSubmitting || darasahInvalid
-                    ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                    : "bg-[#CBD83B] text-[#262B05] hover:brightness-95"
-                }`}
+                disabled={submitting || darasahInvalid}
+                className="w-full py-3.5 rounded-2xl bg-[#CBD83B] text-[#231F20] font-extrabold text-sm disabled:opacity-40"
               >
-                <Send className="w-4 h-4" />
-                {isSubmitting ? t.submitting : t.checkoutBtn}
+                {submitting ? t.sending : t.sendOrder}
               </button>
             </form>
           </div>

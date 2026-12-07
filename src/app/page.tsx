@@ -71,6 +71,107 @@ interface CartItem {
 
 const SCRIPT_URL = process.env.NEXT_PUBLIC_SCRIPT_URL || "";
 
+// Data cadangan agar bar panduan selalu muncul meskipun Apps Script belum mengirim data panduan
+const DEFAULT_PANDUAN: PanduanItem[] = [
+  {
+    ID: "PND-1",
+    Tab_Kategori: "MARTABAK",
+    Judul_Bar: "Panduan Pemesanan",
+    Isi_Konten:
+      "• Freshly baked (kurang lebih 1 jam): martabak dibuat langsung saat masuk pesanan. Waktu pembuatan sekitar satu jam di luar perjalanan tausil.\n• Perubahan toping hanya dapat dilakukan sebelum martabak masuk proses pemberian toping.\n• Melayani tausil area Tabbah, Asyir, Hay Tsamin, Hay Tasi', Hay Sabi', dan ongkir menyesuaikan akses pentausil menuju lokasi.\n• Khusus wilayah Darosah/Gamaliya biaya tausil 30 LE dengan minimal pemesanan 4 porsi.",
+    Urutan: 1,
+    Aktif: "YA"
+  },
+  {
+    ID: "PND-2",
+    Tab_Kategori: "MARTABAK",
+    Judul_Bar: "Informasi Martabak",
+    Isi_Konten:
+      "• Pemesanan martabak 2 toping atau lebih wajib menyertakan minimal 1 toping basah.\n• Sedikit tips dari kami:\nSimpan di wadah kedap udara atau rapatkan kembali kotaknya agar martabak tidak kering / mengeras.\nPanaskan teflon dengan api kecil tanpa minyak dan margarin tambahan. Letakkan potongan martabak di atas teflon, tutup selama 1-2 menit agar panas merata.\nAngkat martabak dan siap dinikmati kembali dengan tekstur yang tetap empuk.",
+    Urutan: 2,
+    Aktif: "YA"
+  },
+  {
+    ID: "PND-3",
+    Tab_Kategori: "JAJANAN",
+    Judul_Bar: "Panduan & Informasi Jajanan",
+    Isi_Konten: "Informasi dan panduan pemesanan jajanan akan segera menyusul.",
+    Urutan: 1,
+    Aktif: "YA"
+  },
+  {
+    ID: "PND-4",
+    Tab_Kategori: "CATERING",
+    Judul_Bar: "Panduan Catering Harian",
+    Isi_Konten:
+      "Panduan pemesanan, jadwal pengantaran, dan ketentuan catering harian akan segera dilengkapi di sini.",
+    Urutan: 1,
+    Aktif: "YA"
+  },
+  {
+    ID: "PND-5",
+    Tab_Kategori: "JASA",
+    Judul_Bar: "Panduan Jasa Titip Kucing",
+    Isi_Konten:
+      "Rincian syarat, fasilitas, dan SOP penitipan kucing menyusul. Silakan chat admin untuk info sementara.",
+    Urutan: 1,
+    Aktif: "YA"
+  },
+  {
+    ID: "PND-6",
+    Tab_Kategori: "JASA",
+    Judul_Bar: "Panduan Jasa Fotografi",
+    Isi_Konten:
+      "Ketentuan booking, DP, jadwal sesi foto wisuda/traveling, dan pengiriman file akan dilengkapi di sini.",
+    Urutan: 2,
+    Aktif: "YA"
+  }
+];
+
+// Data cadangan galeri agar bar Testimoni & Portofolio selalu muncul
+const DEFAULT_GALERI: GaleriItem[] = [
+  {
+    ID: "GAL-1",
+    Tab_Kategori: "MARTABAK",
+    Judul_Galeri: "Testimoni Pelanggan",
+    URL_Foto: "/testimoni/1.jpg",
+    Caption: "Testimoni Pelanggan 1",
+    Aktif: "YA"
+  },
+  {
+    ID: "GAL-2",
+    Tab_Kategori: "MARTABAK",
+    Judul_Galeri: "Testimoni Pelanggan",
+    URL_Foto: "/testimoni/2.jpg",
+    Caption: "Testimoni Pelanggan 2",
+    Aktif: "YA"
+  },
+  {
+    ID: "GAL-3",
+    Tab_Kategori: "MARTABAK",
+    Judul_Galeri: "Testimoni Pelanggan",
+    URL_Foto: "/testimoni/3.jpg",
+    Caption: "Testimoni Pelanggan 3",
+    Aktif: "YA"
+  },
+  {
+    ID: "GAL-4",
+    Tab_Kategori: "JASA",
+    Judul_Galeri: "Portofolio Fotografi",
+    URL_Foto: "/portofolio/1.jpg",
+    Caption: "Portofolio Wisuda / Traveling 1",
+    Aktif: "YA"
+  },
+  {
+    ID: "GAL-5",
+    Tab_Kategori: "JASA",
+    Judul_Galeri: "Portofolio Fotografi",
+    URL_Foto: "/portofolio/2.jpg",
+    Caption: "Portofolio Wisuda / Traveling 2",
+    Aktif: "YA"
+  }
+];
+
 const TEXT = {
   ID: {
     subtitle: "Aneka Jajanan, Catering & Jasa",
@@ -89,7 +190,8 @@ const TEXT = {
     loading: "Memuat data terbaru...",
     emptyMenu: "Belum ada item yang tersedia di kategori ini.",
     galleryHint: "Geser untuk melihat • Ketuk foto untuk memperbesar",
-    galleryEmpty: "Foto belum tersedia. Upload file dan pastikan URL_Foto di tab Galeri_Media sudah sesuai.",
+    galleryEmpty:
+      "Foto belum muncul. Pastikan file foto sudah ada di folder public/testimoni/ atau public/portofolio/ sesuai nama di Google Sheets.",
     chooseTopping: "Pilih Topping",
     addToCart: "+ Tambah",
     viewDetail: "Lihat Detail / Booking WA",
@@ -146,7 +248,7 @@ const TEXT = {
     loading: "Loading latest data...",
     emptyMenu: "No items available in this category yet.",
     galleryHint: "Swipe to browse • Tap photo to zoom",
-    galleryEmpty: "No photos available yet. Check URL_Foto in the Galeri_Media sheet.",
+    galleryEmpty: "No photos available yet.",
     chooseTopping: "Choose Toppings",
     addToCart: "+ Add",
     viewDetail: "View Details / Book via WA",
@@ -265,12 +367,12 @@ export default function YoufeePage() {
   const [settings, setSettings] = useState<Settings>({});
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [toppings, setToppings] = useState<ToppingItem[]>([]);
-  const [panduanList, setPanduanList] = useState<PanduanItem[]>([]);
-  const [galeriList, setGaleriList] = useState<GaleriItem[]>([]);
+  const [panduanList, setPanduanList] = useState<PanduanItem[]>(DEFAULT_PANDUAN);
+  const [galeriList, setGaleriList] = useState<GaleriItem[]>(DEFAULT_GALERI);
   const [loading, setLoading] = useState<boolean>(true);
   const [logoError, setLogoError] = useState<boolean>(false);
 
-  // Accordion states (bisa buka-tutup tiap bar panduan & tiap galeri)
+  // Accordion & Galeri states
   const [openBars, setOpenBars] = useState<Record<string, boolean>>({});
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [zoomImage, setZoomImage] = useState<{ src: string; caption?: string } | null>(null);
@@ -308,8 +410,14 @@ export default function YoufeePage() {
         setSettings(data.settings || {});
         setMenu(Array.isArray(data.menu) ? data.menu : []);
         setToppings(Array.isArray(data.toppings) ? data.toppings : []);
-        setPanduanList(Array.isArray(data.panduan) ? data.panduan : []);
-        setGaleriList(Array.isArray(data.galeri) ? data.galeri : []);
+
+        // Pakai data dari Google Sheets jika sudah tersedia; jika belum, tetap pakai DEFAULT
+        if (Array.isArray(data.panduan) && data.panduan.length > 0) {
+          setPanduanList(data.panduan);
+        }
+        if (Array.isArray(data.galeri) && data.galeri.length > 0) {
+          setGaleriList(data.galeri);
+        }
       } catch (err) {
         console.error("Gagal memuat data Youfee:", err);
       } finally {
@@ -329,7 +437,6 @@ export default function YoufeePage() {
     setOpenBars((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  // Filter panduan aktif untuk tab yang sedang dibuka
   const activePanduan = useMemo(() => {
     return panduanList
       .filter(
@@ -340,7 +447,6 @@ export default function YoufeePage() {
       .sort((a, b) => (Number(a.Urutan) || 99) - (Number(b.Urutan) || 99));
   }, [panduanList, activeTab]);
 
-  // Kelompokkan galeri aktif berdasarkan Judul_Galeri untuk tab yang sedang dibuka
   const activeGalleries = useMemo(() => {
     const groups: Record<string, GaleriItem[]> = {};
     galeriList
@@ -385,7 +491,6 @@ export default function YoufeePage() {
     return top.Nama_ID;
   };
 
-  // Cart calculations
   const totalQty = cart.reduce((sum, c) => sum + c.qty, 0);
   const subtotalLE = cart.reduce((sum, c) => sum + c.priceLE * c.qty, 0);
   const shippingLE = area === "DARASAH" ? 30 : 0;
@@ -670,7 +775,7 @@ export default function YoufeePage() {
           ))}
         </nav>
 
-        {/* BAR BUKA-TUTUP PANDUAN & INFORMASI (100% DARI GOOGLE SHEETS: Panduan_Kategori) */}
+        {/* BAR BUKA-TUTUP PANDUAN & INFORMASI */}
         {activePanduan.length > 0 && (
           <div className="space-y-2">
             {activePanduan.map((bar) => {
@@ -700,7 +805,7 @@ export default function YoufeePage() {
           </div>
         )}
 
-        {/* BAR BUKA-TUTUP GALERI FOTO (Testimoni Pelanggan / Portofolio Fotografi dari Galeri_Media) */}
+        {/* BAR BUKA-TUTUP GALERI FOTO (Testimoni Pelanggan / Portofolio Fotografi) */}
         {activeGalleries.length > 0 && (
           <div className="space-y-2">
             {activeGalleries.map(([judulGaleri, items]) => {
@@ -733,7 +838,7 @@ export default function YoufeePage() {
                               onClick={() =>
                                 setZoomImage({ src: img.URL_Foto, caption: img.Caption })
                               }
-                              className="snap-start shrink-0 w-40 h-56 rounded-xl overflow-hidden border border-[#A88AED]/25 bg-[#FFFEEC] relative"
+                              className="snap-start shrink-0 w-40 h-56 rounded-xl overflow-hidden border border-[#A88AED]/25 bg-[#FFFEEC]"
                             >
                               <img
                                 src={img.URL_Foto}

@@ -43,6 +43,24 @@ interface ToppingItem {
   Tersedia?: string;
 }
 
+interface PanduanItem {
+  ID: string;
+  Tab_Kategori: string; // MARTABAK | JAJANAN | CATERING | JASA
+  Judul_Bar: string;
+  Isi_Konten: string;
+  Urutan?: number | string;
+  Aktif?: string;
+}
+
+interface GaleriItem {
+  ID: string;
+  Tab_Kategori: string;
+  Judul_Galeri: string;
+  URL_Foto: string;
+  Caption?: string;
+  Aktif?: string;
+}
+
 interface CartItem {
   cartKey: string;
   item: MenuItem;
@@ -51,84 +69,9 @@ interface CartItem {
   priceLE: number;
 }
 
-interface GuideBlock {
-  heading: string;
-  lines: string[];
-}
-
-interface GuideSection {
-  title: string;
-  blocks: GuideBlock[];
-}
-
 const SCRIPT_URL = process.env.NEXT_PUBLIC_SCRIPT_URL || "";
 
-// Daftar file screenshot testimoni di folder public/testimoni/
-// Pastikan nama file yang di-upload di GitHub: 1.jpg, 2.jpg, 3.jpg, dst.
-const TESTIMONI_IMAGES = [
-  "/testimoni/1.jpg",
-  "/testimoni/2.jpg",
-  "/testimoni/3.jpg",
-  "/testimoni/4.jpg",
-  "/testimoni/5.jpg"
-];
-
-const TEXT: Record<
-  Lang,
-  {
-    subtitle: string;
-    open: string;
-    closed: string;
-    location: string;
-    reguler: string;
-    po: string;
-    tabs: Record<MainTab, string>;
-    martabakGuideBtn: string;
-    testimoniTitle: string;
-    testimoniHint: string;
-    testimoniEmpty: string;
-    joinGroup: string;
-    loading: string;
-    emptyMenu: string;
-    chooseTopping: string;
-    addToCart: string;
-    viewDetail: string;
-    askPrice: string;
-    priceTbd: string;
-    unavailable: string;
-    closedBtn: string;
-    closedNotice: string;
-    toppingTitle: string;
-    toppingHintSingle: string;
-    toppingHintMulti: (n: number) => string;
-    wetBadge: string;
-    dryBadge: string;
-    confirmAdd: string;
-    detailTitle: string;
-    bookViaWa: string;
-    close: string;
-    viewCart: string;
-    checkoutTitle: string;
-    nameLabel: string;
-    waLabel: string;
-    areaLabel: string;
-    areaNasr: string;
-    areaDarasah: string;
-    darasahWarning: string;
-    addressLabel: string;
-    sharelocLabel: string;
-    poScheduleLabel: string;
-    notesLabel: string;
-    paymentLabel: string;
-    subtotal: string;
-    shipping: string;
-    total: string;
-    estIdr: string;
-    sendOrder: string;
-    sending: string;
-    guideSections: GuideSection[];
-  }
-> = {
+const TEXT = {
   ID: {
     subtitle: "Aneka Jajanan, Catering & Jasa",
     open: "BUKA",
@@ -142,14 +85,11 @@ const TEXT: Record<
       CATERING: "Catering",
       JASA: "Jasa"
     },
-    martabakGuideBtn: "Panduan & Info Lengkap Martabak (Estimasi, Menu, Tausil & Pembayaran)",
-    testimoniTitle: "Testimoni Pelanggan Martabak",
-    testimoniHint: "Geser untuk melihat • Ketuk gambar untuk memperbesar",
-    testimoniEmpty:
-      "Belum ada foto testimoni yang tampil. Upload screenshot ke folder public/testimoni/ dengan nama 1.jpg, 2.jpg, dst.",
     joinGroup: "Gabung Grup WhatsApp Youfee",
-    loading: "Memuat menu terbaru...",
+    loading: "Memuat data terbaru...",
     emptyMenu: "Belum ada item yang tersedia di kategori ini.",
+    galleryHint: "Geser untuk melihat • Ketuk foto untuk memperbesar",
+    galleryEmpty: "Foto belum tersedia. Upload file dan pastikan URL_Foto di tab Galeri_Media sudah sesuai.",
     chooseTopping: "Pilih Topping",
     addToCart: "+ Tambah",
     viewDetail: "Lihat Detail / Booking WA",
@@ -174,136 +114,20 @@ const TEXT: Record<
     nameLabel: "Nama Pemesan",
     waLabel: "Nomor WhatsApp Aktif",
     areaLabel: "Wilayah Pengiriman",
-    areaNasr: "Wilayah Sekitar (Ongkir standar pentausil)",
-    areaDarasah: "Darasah & Sekitarnya (Min. 4 porsi, Ongkir 30 LE)",
-    darasahWarning: "Khusus pengiriman Darasah minimal 4 porsi makanan.",
+    areaNasr: "Wilayah Sekitar (Ongkir menyesuaikan akses pentausil)",
+    areaDarasah: "Darosah / Gamaliya (Min. 4 porsi, Ongkir 30 LE)",
+    darasahWarning: "Khusus pengiriman Darosah/Gamaliya minimal 4 porsi makanan.",
     addressLabel: "Detail Alamat & Patokan Jelas (Wajib)",
     sharelocLabel: "Link Google Maps / Shareloc (Sangat disarankan)",
     poScheduleLabel: "Jadwal Antar PO (Tanggal & Jam)",
     notesLabel: "Catatan Tambahan (Opsional)",
-    paymentLabel: "Metode Pembayaran (Saat ini belum melayani QRIS)",
+    paymentLabel: "Metode Pembayaran (Belum melayani QRIS)",
     subtotal: "Subtotal",
     shipping: "Ongkir",
     total: "Total",
     estIdr: "Estimasi IDR",
     sendOrder: "Kirim Pesanan ke WhatsApp",
-    sending: "Mengirim pesanan...",
-    guideSections: [
-      {
-        title: "📌 PANDUAN PEMESANAN",
-        blocks: [
-          {
-            heading: "➡ Freshly Baked (± 1 Jam):",
-            lines: [
-              "Martabak dibuat langsung saat pesanan masuk.",
-              "Waktu pembuatan sekitar ± 1 jam (belum termasuk waktu perjalanan pentausil).",
-              "Terima kasih banyak atas kesabarannya menunggu!"
-            ]
-          },
-          {
-            heading: "➡ Perubahan Pesanan:",
-            lines: [
-              "Perubahan menu/topping hanya dapat dilakukan sebelum martabak masuk proses pemberian topping.",
-              "Jika sudah mulai proses topping, pesanan tidak dapat diubah."
-            ]
-          },
-          {
-            heading: "➡ Sistem Pembelian:",
-            lines: [
-              "Hanya melayani tausil (tidak melayani takeaway).",
-              "Lokasi dapur ada di Ujung Asyir (dekat Tabbah)."
-            ]
-          }
-        ]
-      },
-      {
-        title: "🍫 DAFTAR MENU & ATURAN TOPPING",
-        blocks: [
-          {
-            heading: "Pilihan Topping:",
-            lines: [
-              "• Basah: Coklat & Susu",
-              "• Kering: Keju, Kacang & Oreo"
-            ]
-          },
-          {
-            heading: "Pilihan Paket:",
-            lines: [
-              "• 1 Topping – 95 LE (Khusus Coklat)",
-              "• 2 Topping – 100 LE",
-              "• 3 Topping – 110 LE",
-              "• 4 Topping – 120 LE",
-              "• 5 Topping – 130 LE"
-            ]
-          },
-          {
-            heading: "Catatan:",
-            lines: [
-              "Pemesanan 2 topping atau lebih, wajib menyertakan minimal 1 topping basah."
-            ]
-          }
-        ]
-      },
-      {
-        title: "🛵 INFO JANGKAUAN TAUSIL",
-        blocks: [
-          {
-            heading: "Wilayah Sekitar:",
-            lines: [
-              "• Tabbah",
-              "• Asyir",
-              "• Hay Tsamin",
-              "• Hay Tasi'",
-              "• Rob'ah",
-              "• Hay Sabi'",
-              "• Dan sekitarnya",
-              "(Ongkir menyesuaikan tarif standar pentausil)"
-            ]
-          },
-          {
-            heading: "Wilayah Khusus (Darasah & Sekitarnya):",
-            lines: [
-              "• Biaya Tausil: 30 LE",
-              "• Minimal Pemesanan: 4 Porsi",
-              "• Wajib menyertakan patokan lokasi yang jelas",
-              "• Share location agar memudahkan pentausil."
-            ]
-          }
-        ]
-      },
-      {
-        title: "💳 METODE PEMBAYARAN",
-        blocks: [
-          {
-            heading: "✿ Tunai / Cash:",
-            lines: [
-              "Bayar langsung ke pentausil saat pesanan sampai (mohon siapkan uang pas)."
-            ]
-          },
-          {
-            heading: "✿ Transfer Bank / E-Wallet:",
-            lines: [
-              "• BNI",
-              "• DANA",
-              "• SeaBank",
-              "(Catatan: Saat ini belum melayani QRIS)"
-            ]
-          }
-        ]
-      },
-      {
-        title: "🔥 PENYIMPANAN & PEMANASAN",
-        blocks: [
-          {
-            heading: "Tips agar martabak tetap lembut:",
-            lines: [
-              "• Simpan martabak di wadah tertutup rapat. Tahan 1 hari di suhu ruang atau 2–3 hari di kulkas.",
-              "• Untuk memanaskan kembali: gunakan teflon dengan api sangat kecil (tutup 2–3 menit tanpa minyak) atau microwave selama 20–30 detik."
-            ]
-          }
-        ]
-      }
-    ]
+    sending: "Mengirim pesanan..."
   },
   EN: {
     subtitle: "Snacks, Catering & Services",
@@ -318,14 +142,11 @@ const TEXT: Record<
       CATERING: "Catering",
       JASA: "Services"
     },
-    martabakGuideBtn: "Complete Martabak Guide & Info (Prep Time, Menu, Delivery & Payment)",
-    testimoniTitle: "Customer Testimonials",
-    testimoniHint: "Swipe to browse • Tap image to zoom",
-    testimoniEmpty:
-      "No testimonial photos yet. Upload screenshots to public/testimoni/ as 1.jpg, 2.jpg, etc.",
     joinGroup: "Join Youfee WhatsApp Group",
-    loading: "Loading latest menu...",
+    loading: "Loading latest data...",
     emptyMenu: "No items available in this category yet.",
+    galleryHint: "Swipe to browse • Tap photo to zoom",
+    galleryEmpty: "No photos available yet. Check URL_Foto in the Galeri_Media sheet.",
     chooseTopping: "Choose Toppings",
     addToCart: "+ Add",
     viewDetail: "View Details / Book via WA",
@@ -351,8 +172,8 @@ const TEXT: Record<
     waLabel: "Active WhatsApp Number",
     areaLabel: "Delivery Area",
     areaNasr: "Nearby Areas (Standard courier rate)",
-    areaDarasah: "Darasah & Nearby (Min. 4 portions, 30 LE fee)",
-    darasahWarning: "Darasah delivery requires a minimum of 4 food portions.",
+    areaDarasah: "Darosah / Gamaliya (Min. 4 portions, 30 LE fee)",
+    darasahWarning: "Darosah/Gamaliya delivery requires a minimum of 4 food portions.",
     addressLabel: "Full Address & Clear Landmark (Required)",
     sharelocLabel: "Google Maps / Share Location Link",
     poScheduleLabel: "Pre-Order Delivery Date & Time",
@@ -363,108 +184,7 @@ const TEXT: Record<
     total: "Total",
     estIdr: "Est. IDR",
     sendOrder: "Send Order via WhatsApp",
-    sending: "Submitting order...",
-    guideSections: [
-      {
-        title: "📌 ORDERING GUIDE",
-        blocks: [
-          {
-            heading: "➡ Freshly Baked (± 1 Hour):",
-            lines: [
-              "Martabak is made fresh when your order comes in.",
-              "Preparation time is around ± 1 hour (excluding courier travel time).",
-              "Thank you so much for your patience!"
-            ]
-          },
-          {
-            heading: "➡ Order Changes:",
-            lines: [
-              "Menu/topping changes can only be made before the topping stage begins.",
-              "Once topping has started, orders cannot be modified."
-            ]
-          },
-          {
-            heading: "➡ Order System:",
-            lines: [
-              "Delivery (tausil) only — no takeaway.",
-              "Kitchen location: Ujung Asyir (near Tabbah)."
-            ]
-          }
-        ]
-      },
-      {
-        title: "🍫 MENU & TOPPING RULES",
-        blocks: [
-          {
-            heading: "Topping Options:",
-            lines: [
-              "• Wet: Chocolate & Condensed Milk",
-              "• Dry: Cheese, Peanut & Oreo"
-            ]
-          },
-          {
-            heading: "Packages:",
-            lines: [
-              "• 1 Topping – 95 LE (Chocolate Only)",
-              "• 2 Toppings – 100 LE",
-              "• 3 Toppings – 110 LE",
-              "• 4 Toppings – 120 LE",
-              "• 5 Toppings – 130 LE"
-            ]
-          },
-          {
-            heading: "Note:",
-            lines: ["Orders of 2 or more toppings must include at least 1 wet topping."]
-          }
-        ]
-      },
-      {
-        title: "🛵 DELIVERY COVERAGE (TAUSIL)",
-        blocks: [
-          {
-            heading: "Nearby Areas:",
-            lines: [
-              "• Tabbah, Asyir, Hay Tsamin, Hay Tasi', Rob'ah, Hay Sabi', and surroundings",
-              "(Delivery fee follows standard courier rates)"
-            ]
-          },
-          {
-            heading: "Special Area (Darasah & Surroundings):",
-            lines: [
-              "• Delivery Fee: 30 LE",
-              "• Minimum Order: 4 Portions",
-              "• Must include a clear location landmark",
-              "• Share location to assist the courier."
-            ]
-          }
-        ]
-      },
-      {
-        title: "💳 PAYMENT METHODS",
-        blocks: [
-          {
-            heading: "✿ Cash:",
-            lines: ["Pay directly to the courier upon delivery (please prepare exact change)."]
-          },
-          {
-            heading: "✿ Bank Transfer / E-Wallet:",
-            lines: ["• BNI", "• DANA", "• SeaBank", "(Note: QRIS is currently not available)"]
-          }
-        ]
-      },
-      {
-        title: "🔥 STORAGE & REHEATING",
-        blocks: [
-          {
-            heading: "Tips to keep it soft:",
-            lines: [
-              "• Store in an airtight container. Keeps 1 day at room temperature or 2–3 days in the fridge.",
-              "• Reheat on a covered pan over very low heat for 2–3 minutes (no oil), or microwave for 20–30 seconds."
-            ]
-          }
-        ]
-      }
-    ]
+    sending: "Submitting order..."
   },
   AR: {
     subtitle: "وجبات خفيفة، كاترينج وخدمات",
@@ -479,13 +199,11 @@ const TEXT: Record<
       CATERING: "كاترينج",
       JASA: "خدمات"
     },
-    martabakGuideBtn: "إرشادات ومعلومات المرتبك الكاملة (التحضير، القائمة، التوصيل والدفع)",
-    testimoniTitle: "آراء عملاء المرتبك",
-    testimoniHint: "اسحب للمشاهدة • اضغط على الصورة للتكبير",
-    testimoniEmpty: "لا توجد صور لآراء العملاء بعد. ارفع الصور في مجلد public/testimoni/ باسم 1.jpg، 2.jpg...",
     joinGroup: "انضم إلى مجموعة واتساب يوفي",
-    loading: "جاري تحميل القائمة...",
+    loading: "جاري تحميل البيانات...",
     emptyMenu: "لا توجد عناصر متاحة في هذا القسم حالياً.",
+    galleryHint: "اسحب للمشاهدة • اضغط على الصورة للتكبير",
+    galleryEmpty: "لا توجد صور متاحة حالياً.",
     chooseTopping: "اختر الإضافات",
     addToCart: "+ إضافة",
     viewDetail: "التفاصيل / حجز واتساب",
@@ -511,7 +229,7 @@ const TEXT: Record<
     waLabel: "رقم الواتساب",
     areaLabel: "منطقة التوصيل",
     areaNasr: "المناطق المجاورة (حسب تسعيرة المندوب)",
-    areaDarasah: "الدراسة وما حولها (الحد الأدنى 4 حصص، توصيل 30 جنيه)",
+    areaDarasah: "الدراسة / الجمالية (الحد الأدنى 4 حصص، توصيل 30 جنيه)",
     darasahWarning: "توصيل الدراسة يتطلب 4 حصص على الأقل.",
     addressLabel: "العنوان بالتفصيل وأقرب علامة واضحة",
     sharelocLabel: "رابط الموقع على خرائط جوجل",
@@ -523,105 +241,7 @@ const TEXT: Record<
     total: "الإجمالي",
     estIdr: "التقدير بالروبية",
     sendOrder: "إرسال الطلب عبر واتساب",
-    sending: "جاري إرسال الطلب...",
-    guideSections: [
-      {
-        title: "📌 إرشادات الطلب",
-        blocks: [
-          {
-            heading: "➡ يُخبز طازجاً (± ساعة):",
-            lines: [
-              "يُحضّر المرتبك فور وصول الطلب.",
-              "وقت التحضير حوالي ساعة واحدة (لا يشمل وقت طريق المندوب).",
-              "شكراً جزيلاً لصبركم وانتظاركم!"
-            ]
-          },
-          {
-            heading: "➡ تعديل الطلب:",
-            lines: [
-              "يمكن تعديل القائمة/الإضافات فقط قبل بدء مرحلة وضع الإضافات.",
-              "إذا بدأت مرحلة الإضافات، لا يمكن تعديل الطلب."
-            ]
-          },
-          {
-            heading: "➡ نظام الشراء:",
-            lines: [
-              "توصيل فقط (لا يوجد استلام من المكان).",
-              "موقع المطبخ: أوجونج عشير (قرب التبة)."
-            ]
-          }
-        ]
-      },
-      {
-        title: "🍫 القائمة وشروط الإضافات",
-        blocks: [
-          {
-            heading: "خيارات الإضافات:",
-            lines: ["• رطبة: شوكولاتة وحليب", "• جافة: جبن، فول سوداني وأوريو"]
-          },
-          {
-            heading: "الباقات:",
-            lines: [
-              "• إضافة واحدة – 95 جنيه (شوكولاتة فقط)",
-              "• إضافتان – 100 جنيه",
-              "• 3 إضافات – 110 جنيه",
-              "• 4 إضافات – 120 جنيه",
-              "• 5 إضافات – 130 جنيه"
-            ]
-          },
-          {
-            heading: "ملاحظة:",
-            lines: ["عند طلب إضافتين أو أكثر، يجب اختيار إضافة رطبة واحدة على الأقل."]
-          }
-        ]
-      },
-      {
-        title: "🛵 نطاق التوصيل",
-        blocks: [
-          {
-            heading: "المناطق المجاورة:",
-            lines: [
-              "• التبة، العاشر، الحي الثامن، الحي التاسع، رابعة، الحي السابع وما حولها",
-              "(رسوم التوصيل حسب تسعيرة المندوب)"
-            ]
-          },
-          {
-            heading: "منطقة الدراسة وما حولها:",
-            lines: [
-              "• رسوم التوصيل: 30 جنيه",
-              "• الحد الأدنى للطلب: 4 حصص",
-              "• يجب ذكر علامة مكان واضحة",
-              "• إرسال الموقع لتسهيل وصول المندوب."
-            ]
-          }
-        ]
-      },
-      {
-        title: "💳 طرق الدفع",
-        blocks: [
-          {
-            heading: "✿ نقداً (كاش):",
-            lines: ["الدفع للمندوب عند الاستلام (يرجى تجهيز المبلغ بالضبط)."]
-          },
-          {
-            heading: "✿ تحويل بنكي / محفظة:",
-            lines: ["• BNI", "• DANA", "• SeaBank", "(ملاحظة: لا يتوفر QRIS حالياً)"]
-          }
-        ]
-      },
-      {
-        title: "🔥 الحفظ والتسخين",
-        blocks: [
-          {
-            heading: "نصائح للحفاظ على الطراوة:",
-            lines: [
-              "• يحفظ في علبة محكمة الغلق لمدة يوم في حرارة الغرفة أو 2-3 أيام في الثلاجة.",
-              "• للتسخين: في مقلاة مغطاة على نار هادئة جداً لمدة 2-3 دقائق بدون زيت، أو في الميكروويف لمدة 20-30 ثانية."
-            ]
-          }
-        ]
-      }
-    ]
+    sending: "جاري إرسال الطلب..."
   }
 };
 
@@ -641,17 +261,19 @@ export default function YoufeePage() {
   const [lang, setLang] = useState<Lang>("ID");
   const [orderMode, setOrderMode] = useState<OrderMode>("REGULER");
   const [activeTab, setActiveTab] = useState<MainTab>("MARTABAK");
-  const [showMartabakGuide, setShowMartabakGuide] = useState<boolean>(false);
 
   const [settings, setSettings] = useState<Settings>({});
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [toppings, setToppings] = useState<ToppingItem[]>([]);
+  const [panduanList, setPanduanList] = useState<PanduanItem[]>([]);
+  const [galeriList, setGaleriList] = useState<GaleriItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [logoError, setLogoError] = useState<boolean>(false);
 
-  // Testimoni state
-  const [failedTesti, setFailedTesti] = useState<Record<string, boolean>>({});
-  const [zoomImage, setZoomImage] = useState<string | null>(null);
+  // Accordion states (bisa buka-tutup tiap bar panduan & tiap galeri)
+  const [openBars, setOpenBars] = useState<Record<string, boolean>>({});
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [zoomImage, setZoomImage] = useState<{ src: string; caption?: string } | null>(null);
 
   // Modals
   const [toppingModalItem, setToppingModalItem] = useState<MenuItem | null>(null);
@@ -686,6 +308,8 @@ export default function YoufeePage() {
         setSettings(data.settings || {});
         setMenu(Array.isArray(data.menu) ? data.menu : []);
         setToppings(Array.isArray(data.toppings) ? data.toppings : []);
+        setPanduanList(Array.isArray(data.panduan) ? data.panduan : []);
+        setGaleriList(Array.isArray(data.galeri) ? data.galeri : []);
       } catch (err) {
         console.error("Gagal memuat data Youfee:", err);
       } finally {
@@ -699,12 +323,48 @@ export default function YoufeePage() {
   const isPoEnabled = String(settings.po_aktif || "YA").toUpperCase() === "YA";
   const kursIdr = Number(settings.kurs_idr) || 330;
   const waAdmin = String(settings.wa_admin || "6282124859504").replace(/[^0-9]/g, "");
-
   const canOrderFood = orderMode === "PO" ? isPoEnabled : isStoreOpen;
 
-  const visibleTestimonials = useMemo(
-    () => TESTIMONI_IMAGES.filter((src) => !failedTesti[src]),
-    [failedTesti]
+  const toggleBar = (key: string) => {
+    setOpenBars((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Filter panduan aktif untuk tab yang sedang dibuka
+  const activePanduan = useMemo(() => {
+    return panduanList
+      .filter(
+        (p) =>
+          String(p.Tab_Kategori || "").toUpperCase().trim() === activeTab &&
+          String(p.Aktif || "YA").toUpperCase() === "YA"
+      )
+      .sort((a, b) => (Number(a.Urutan) || 99) - (Number(b.Urutan) || 99));
+  }, [panduanList, activeTab]);
+
+  // Kelompokkan galeri aktif berdasarkan Judul_Galeri untuk tab yang sedang dibuka
+  const activeGalleries = useMemo(() => {
+    const groups: Record<string, GaleriItem[]> = {};
+    galeriList
+      .filter(
+        (g) =>
+          String(g.Tab_Kategori || "").toUpperCase().trim() === activeTab &&
+          String(g.Aktif || "YA").toUpperCase() === "YA" &&
+          Boolean(g.URL_Foto)
+      )
+      .forEach((g) => {
+        const title = g.Judul_Galeri || "Galeri";
+        if (!groups[title]) groups[title] = [];
+        groups[title].push(g);
+      });
+    return Object.entries(groups);
+  }, [galeriList, activeTab]);
+
+  const filteredMenu = useMemo(() => {
+    return menu.filter((item) => getItemGroup(item) === activeTab);
+  }, [menu, activeTab]);
+
+  const availableToppings = useMemo(
+    () => toppings.filter((top) => String(top.Tersedia || "YA").toUpperCase() === "YA"),
+    [toppings]
   );
 
   const getItemName = (item: MenuItem) => {
@@ -724,15 +384,6 @@ export default function YoufeePage() {
     if (lang === "AR" && top.Nama_AR) return top.Nama_AR;
     return top.Nama_ID;
   };
-
-  const filteredMenu = useMemo(() => {
-    return menu.filter((item) => getItemGroup(item) === activeTab);
-  }, [menu, activeTab]);
-
-  const availableToppings = useMemo(
-    () => toppings.filter((top) => String(top.Tersedia || "YA").toUpperCase() === "YA"),
-    [toppings]
-  );
 
   // Cart calculations
   const totalQty = cart.reduce((sum, c) => sum + c.qty, 0);
@@ -834,7 +485,7 @@ export default function YoufeePage() {
     });
 
     const areaText =
-      area === "DARASAH" ? "Darasah (Ongkir 30 LE)" : "Wilayah Sekitar (Nasr City)";
+      area === "DARASAH" ? "Darosah/Gamaliya (Ongkir 30 LE)" : "Wilayah Sekitar (Nasr City)";
 
     const payload = {
       tipe_order: orderMode,
@@ -1019,47 +670,97 @@ export default function YoufeePage() {
           ))}
         </nav>
 
-        {/* PANDUAN & INFO LENGKAP KHUSUS MARTABAK */}
-        {activeTab === "MARTABAK" && (
-          <div className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm">
-            <button
-              type="button"
-              onClick={() => setShowMartabakGuide((prev) => !prev)}
-              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#6B4EFF] hover:bg-[#A88AED]/5 transition"
-            >
-              <span>ℹ️ {t.martabakGuideBtn}</span>
-              <span className="text-sm shrink-0">{showMartabakGuide ? "▲" : "▼"}</span>
-            </button>
-            {showMartabakGuide && (
-              <div className="px-4 pb-5 pt-3 border-t border-[#A88AED]/15 space-y-5">
-                {t.guideSections.map((sec, idx) => (
-                  <div
-                    key={idx}
-                    className="space-y-2.5 pb-4 border-b border-[#A88AED]/15 last:border-b-0 last:pb-0"
+        {/* BAR BUKA-TUTUP PANDUAN & INFORMASI (100% DARI GOOGLE SHEETS: Panduan_Kategori) */}
+        {activePanduan.length > 0 && (
+          <div className="space-y-2">
+            {activePanduan.map((bar) => {
+              const barKey = `panduan_${bar.ID}`;
+              const isOpen = !!openBars[barKey];
+              return (
+                <div
+                  key={bar.ID}
+                  className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleBar(barKey)}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#6B4EFF] hover:bg-[#A88AED]/5 transition"
                   >
-                    <h3 className="text-xs font-extrabold tracking-wide text-[#6B4EFF]">
-                      {sec.title}
-                    </h3>
-                    <div className="space-y-2.5">
-                      {sec.blocks.map((blk, bIdx) => (
-                        <div key={bIdx} className="space-y-1">
-                          <p className="text-xs font-bold text-[#231F20]">{blk.heading}</p>
-                          <div className="space-y-0.5 ps-2 text-xs text-gray-700 leading-relaxed">
-                            {blk.lines.map((line, lIdx) => (
-                              <p key={lIdx}>{line}</p>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
+                    <span>📌 {bar.Judul_Bar}</span>
+                    <span className="text-sm shrink-0">{isOpen ? "▲" : "▼"}</span>
+                  </button>
+                  {isOpen && (
+                    <div className="px-4 pb-4 pt-2 border-t border-[#A88AED]/15 text-xs text-gray-700 whitespace-pre-line leading-relaxed">
+                      {bar.Isi_Konten}
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 
-        {/* MENU / SERVICE LIST */}
+        {/* BAR BUKA-TUTUP GALERI FOTO (Testimoni Pelanggan / Portofolio Fotografi dari Galeri_Media) */}
+        {activeGalleries.length > 0 && (
+          <div className="space-y-2">
+            {activeGalleries.map(([judulGaleri, items]) => {
+              const galKey = `galeri_${activeTab}_${judulGaleri}`;
+              const isOpen = !!openBars[galKey];
+              const validItems = items.filter((img) => !failedImages[img.URL_Foto]);
+
+              return (
+                <div
+                  key={galKey}
+                  className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleBar(galKey)}
+                    className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#231F20] hover:bg-[#A88AED]/5 transition"
+                  >
+                    <span>🖼️ {judulGaleri}</span>
+                    <span className="text-sm shrink-0 text-[#6B4EFF]">{isOpen ? "▲" : "▼"}</span>
+                  </button>
+                  {isOpen && (
+                    <div className="px-4 pb-4 pt-2 border-t border-[#A88AED]/15 space-y-2">
+                      <p className="text-[11px] text-gray-500">{t.galleryHint}</p>
+                      {validItems.length > 0 ? (
+                        <div className="flex gap-3 overflow-x-auto pb-1 snap-x">
+                          {validItems.map((img) => (
+                            <button
+                              key={img.ID}
+                              type="button"
+                              onClick={() =>
+                                setZoomImage({ src: img.URL_Foto, caption: img.Caption })
+                              }
+                              className="snap-start shrink-0 w-40 h-56 rounded-xl overflow-hidden border border-[#A88AED]/25 bg-[#FFFEEC] relative"
+                            >
+                              <img
+                                src={img.URL_Foto}
+                                alt={img.Caption || judulGaleri}
+                                className="w-full h-full object-cover"
+                                onError={() =>
+                                  setFailedImages((prev) => ({
+                                    ...prev,
+                                    [img.URL_Foto]: true
+                                  }))
+                                }
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-gray-500 py-2">{t.galleryEmpty}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* DAFTAR MENU / PRICE LIST */}
         {loading ? (
           <div className="text-center py-12 text-sm text-gray-500">{t.loading}</div>
         ) : filteredMenu.length === 0 ? (
@@ -1159,44 +860,6 @@ export default function YoufeePage() {
             })}
           </div>
         )}
-
-        {/* GALERI SCREENSHOT TESTIMONI (Selalu tampil di dalam tab Menu Martabak) */}
-        {activeTab === "MARTABAK" && (
-          <section className="pt-4 space-y-2.5">
-            <div>
-              <h2 className="font-extrabold text-sm text-[#231F20]">⭐ {t.testimoniTitle}</h2>
-              <p className="text-[11px] text-gray-500">{t.testimoniHint}</p>
-            </div>
-            {visibleTestimonials.length > 0 ? (
-              <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-                {visibleTestimonials.map((src) => (
-                  <button
-                    key={src}
-                    type="button"
-                    onClick={() => setZoomImage(src)}
-                    className="snap-start shrink-0 w-44 h-64 rounded-2xl overflow-hidden border border-[#A88AED]/25 bg-white shadow-sm"
-                  >
-                    <img
-                      src={src}
-                      alt="Testimoni Pelanggan Youfee"
-                      className="w-full h-full object-cover"
-                      onError={() =>
-                        setFailedTesti((prev) => ({
-                          ...prev,
-                          [src]: true
-                        }))
-                      }
-                    />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="bg-white rounded-2xl border border-dashed border-[#A88AED]/40 p-4 text-center text-xs text-gray-500">
-                {t.testimoniEmpty}
-              </div>
-            )}
-          </section>
-        )}
       </main>
 
       {/* FLOATING CART BAR */}
@@ -1222,13 +885,13 @@ export default function YoufeePage() {
         </div>
       )}
 
-      {/* ZOOM TESTIMONI MODAL */}
+      {/* ZOOM GALERI MODAL */}
       {zoomImage && (
         <div
           onClick={() => setZoomImage(null)}
           className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
         >
-          <div className="relative max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+          <div className="relative max-w-md w-full space-y-2" onClick={(e) => e.stopPropagation()}>
             <button
               onClick={() => setZoomImage(null)}
               className="absolute -top-10 end-0 text-white text-sm font-bold bg-white/20 px-3 py-1 rounded-full"
@@ -1236,10 +899,13 @@ export default function YoufeePage() {
               ✕ {t.close}
             </button>
             <img
-              src={zoomImage}
-              alt="Detail Testimoni"
-              className="w-full max-h-[82vh] object-contain rounded-2xl bg-black"
+              src={zoomImage.src}
+              alt={zoomImage.caption || "Detail Foto"}
+              className="w-full max-h-[80vh] object-contain rounded-2xl bg-black"
             />
+            {zoomImage.caption && (
+              <p className="text-center text-xs text-white/90">{zoomImage.caption}</p>
+            )}
           </div>
         </div>
       )}

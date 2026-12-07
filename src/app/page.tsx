@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from "react";
 
 type Lang = "ID" | "EN" | "AR";
 type OrderMode = "REGULER" | "PO";
-type MainTab = "MARTABAK" | "JAJANAN" | "CATERING" | "JASA";
 
 interface Settings {
   status_toko?: string;
@@ -53,16 +52,6 @@ interface CartItem {
 
 const SCRIPT_URL = process.env.NEXT_PUBLIC_SCRIPT_URL || "";
 
-// Daftar file screenshot testimoni di folder public/testimoni/
-// Jika nanti upload foto baru (misal 6.jpg, 7.jpg), tinggal tambahkan di sini.
-const TESTIMONI_IMAGES = [
-  "/testimoni/1.jpg",
-  "/testimoni/2.jpg",
-  "/testimoni/3.jpg",
-  "/testimoni/4.jpg",
-  "/testimoni/5.jpg"
-];
-
 const TEXT = {
   ID: {
     subtitle: "Aneka Jajanan, Catering & Jasa",
@@ -71,25 +60,18 @@ const TEXT = {
     location: "Tausil Only • Ujung Asyir (dekat Tabbah)",
     reguler: "Pesan Sekarang (Reguler)",
     po: "Pre-Order (PO)",
-    tabs: {
-      MARTABAK: "Menu Martabak",
-      JAJANAN: "Jajanan",
-      CATERING: "Catering",
-      JASA: "Jasa"
-    },
-    martabakGuideBtn: "Panduan & Info Martabak (Estimasi, Penyimpanan & Tausil)",
-    testimoniTitle: "Testimoni Pelanggan Martabak",
-    testimoniHint: "Geser untuk melihat • Ketuk gambar untuk memperbesar",
+    tabMenu: "Daftar Menu & Jasa",
+    tabInfo: "Panduan & Info",
+    allCategories: "Semua",
     joinGroup: "Gabung Grup WhatsApp Youfee",
     loading: "Memuat menu terbaru...",
-    emptyMenu: "Belum ada item yang tersedia di kategori ini.",
+    emptyMenu: "Belum ada menu atau jasa yang tersedia di kategori ini.",
     chooseTopping: "Pilih Topping",
     addToCart: "+ Tambah",
     viewDetail: "Lihat Detail / Booking WA",
     askPrice: "Info / Tanya Harga",
     priceTbd: "Tanya Admin",
     unavailable: "Habis / Tidak Tersedia",
-    closedBtn: "Sedang Tutup",
     closedNotice: "Pesanan reguler sedang tutup. Kamu tetap bisa melihat menu, ajukan PO, atau tanya layanan jasa via WA.",
     toppingTitle: "Pilih Topping Martabak",
     toppingHintSingle: "Paket 1 topping khusus Coklat.",
@@ -100,6 +82,7 @@ const TEXT = {
     detailTitle: "Detail & Informasi Layanan",
     bookViaWa: "Booking / Tanya via WhatsApp",
     close: "Tutup",
+    cartTitle: "Keranjang Belanja",
     viewCart: "Lihat Keranjang",
     checkoutTitle: "Detail Pengiriman & Checkout",
     nameLabel: "Nama Pemesan",
@@ -119,12 +102,12 @@ const TEXT = {
     estIdr: "Estimasi IDR",
     sendOrder: "Kirim Pesanan ke WhatsApp",
     sending: "Mengirim pesanan...",
+    guideTitle: "Panduan Penyimpanan & Pemanasan",
     guidePoints: [
-      "Estimasi pembuatan martabak: dibuat fresh saat dipesan (made to order), estimasi sekitar 15–30 menit tergantung antrean pesanan.",
       "Simpan martabak di wadah tertutup rapat. Tahan 1 hari di suhu ruang atau 2–3 hari di kulkas.",
       "Untuk memanaskan kembali: gunakan teflon dengan api sangat kecil (tutup 2–3 menit tanpa minyak) atau microwave selama 20–30 detik.",
-      "Paket 2–4 topping wajib memilih minimal 1 topping basah (Coklat atau Susu).",
-      "Khusus pengiriman Darasah berlaku minimal 4 porsi dengan biaya tausil 30 LE."
+      "Pengiriman Darasah berlaku minimal 4 porsi dengan biaya tausil 30 LE.",
+      "Untuk Catering Harian, Jasa Titip Kucing, dan Jasa Fotografi, pemesanan & jadwal dikonfirmasi langsung via WhatsApp admin."
     ]
   },
   EN: {
@@ -134,25 +117,18 @@ const TEXT = {
     location: "Delivery Only • Ujung Asyir (near Tabbah)",
     reguler: "Order Now (Regular)",
     po: "Pre-Order (PO)",
-    tabs: {
-      MARTABAK: "Martabak Menu",
-      JAJANAN: "Snacks",
-      CATERING: "Catering",
-      JASA: "Services"
-    },
-    martabakGuideBtn: "Martabak Guide & Info (Prep Time, Storage & Delivery)",
-    testimoniTitle: "Customer Testimonials",
-    testimoniHint: "Swipe to browse • Tap image to zoom",
+    tabMenu: "Menu & Services",
+    tabInfo: "Guide & Info",
+    allCategories: "All",
     joinGroup: "Join Youfee WhatsApp Group",
     loading: "Loading latest menu...",
-    emptyMenu: "No items available in this category yet.",
+    emptyMenu: "No items or services available in this category.",
     chooseTopping: "Choose Toppings",
     addToCart: "+ Add",
     viewDetail: "View Details / Book via WA",
     askPrice: "Info / Ask Price",
     priceTbd: "Ask Admin",
     unavailable: "Out of Stock",
-    closedBtn: "Currently Closed",
     closedNotice: "Regular orders are currently closed. You can still browse, place a Pre-Order, or inquire about services via WA.",
     toppingTitle: "Choose Martabak Toppings",
     toppingHintSingle: "1-topping package is Chocolate only.",
@@ -163,6 +139,7 @@ const TEXT = {
     detailTitle: "Service Details & Info",
     bookViaWa: "Book / Inquire via WhatsApp",
     close: "Close",
+    cartTitle: "Your Cart",
     viewCart: "View Cart",
     checkoutTitle: "Delivery & Checkout Details",
     nameLabel: "Full Name",
@@ -182,12 +159,12 @@ const TEXT = {
     estIdr: "Est. IDR",
     sendOrder: "Send Order via WhatsApp",
     sending: "Submitting order...",
+    guideTitle: "Storage & Reheating Guide",
     guidePoints: [
-      "Preparation time: freshly baked to order, estimated 15–30 minutes depending on the order queue.",
       "Store martabak in an airtight container. Keeps 1 day at room temperature or 2–3 days in the fridge.",
       "To reheat: warm on a covered pan over very low heat for 2–3 minutes (no oil), or microwave for 20–30 seconds.",
-      "2–4 topping packages require at least 1 wet topping (Chocolate or Condensed Milk).",
-      "Darasah delivery requires a minimum of 4 portions with a 30 LE delivery fee."
+      "Darasah delivery requires a minimum of 4 portions with a 30 LE delivery fee.",
+      "Daily Catering, Cat Boarding, and Photography bookings are confirmed directly with admin via WhatsApp."
     ]
   },
   AR: {
@@ -197,15 +174,9 @@ const TEXT = {
     location: "توصيل فقط • أوجونج عشير (قرب التبة)",
     reguler: "اطلب الآن (عادي)",
     po: "طلب مسبق (PO)",
-    tabs: {
-      MARTABAK: "قائمة المرتبك",
-      JAJANAN: "وجبات خفيفة",
-      CATERING: "كاترينج",
-      JASA: "خدمات"
-    },
-    martabakGuideBtn: "إرشادات ومعلومات المرتبك (وقت التحضير، الحفظ والتوصيل)",
-    testimoniTitle: "آراء عملاء المرتبك",
-    testimoniHint: "اسحب للمشاهدة • اضغط على الصورة للتكبير",
+    tabMenu: "القائمة والخدمات",
+    tabInfo: "إرشادات ومعلومات",
+    allCategories: "الكل",
     joinGroup: "انضم إلى مجموعة واتساب يوفي",
     loading: "جاري تحميل القائمة...",
     emptyMenu: "لا توجد عناصر متاحة في هذا القسم حالياً.",
@@ -215,7 +186,6 @@ const TEXT = {
     askPrice: "استفسار عن السعر",
     priceTbd: "اسأل الإدارة",
     unavailable: "غير متوفر",
-    closedBtn: "مغلق حالياً",
     closedNotice: "الطلبات العادية مغلقة حالياً. يمكنك تصفح القائمة، الطلب المسبق، أو الاستفسار عن الخدمات عبر واتساب.",
     toppingTitle: "اختر إضافات المرتبك",
     toppingHintSingle: "باقة إضافة واحدة خاصة بالشوكولاتة فقط.",
@@ -226,6 +196,7 @@ const TEXT = {
     detailTitle: "تفاصيل الخدمة والشروط",
     bookViaWa: "حجز / استفسار عبر واتساب",
     close: "إغلاق",
+    cartTitle: "سلة الطلبات",
     viewCart: "عرض السلة",
     checkoutTitle: "تفاصيل التوصيل والدفع",
     nameLabel: "الاسم",
@@ -245,43 +216,27 @@ const TEXT = {
     estIdr: "التقدير بالروبية",
     sendOrder: "إرسال الطلب عبر واتساب",
     sending: "جاري إرسال الطلب...",
+    guideTitle: "إرشادات الحفظ والتسخين",
     guidePoints: [
-      "وقت تحضير المرتبك: يُخبز طازجاً عند الطلب، ويستغرق حوالي 15-30 دقيقة حسب ضغط الطلبات.",
       "يحفظ المرتبك في علبة محكمة الغلق لمدة يوم في حرارة الغرفة أو 2-3 أيام في الثلاجة.",
       "للتسخين: ضعه في مقلاة مغطاة على نار هادئة جداً لمدة 2-3 دقائق بدون زيت، أو في الميكروويف لمدة 20-30 ثانية.",
-      "باقات 2-4 إضافات تتطلب اختيار إضافة رطبة واحدة على الأقل (شوكولاتة أو حليب).",
-      "توصيل منطقة الدراسة بحد أدنى 4 حصص مع رسوم توصيل 30 جنيه مصري."
+      "توصيل منطقة الدراسة بحد أدنى 4 حصص مع رسوم توصيل 30 جنيه مصري.",
+      "خدمات الكاترينج اليومي، فندقة القطط، والتصوير يتم تأكيدها مباشرة عبر واتساب."
     ]
   }
 };
 
-function getItemGroup(item: MenuItem): MainTab {
-  const cat = String(item.Kategori || "").toLowerCase();
-  const tipe = String(item.Tipe_Produk || "").toUpperCase();
-
-  if (cat.includes("martabak") || tipe === "MARTABAK_PAKET") return "MARTABAK";
-  if (cat.includes("catering")) return "CATERING";
-  if (cat.includes("jasa") || cat.includes("kucing") || cat.includes("foto") || tipe === "JASA_WA") {
-    return "JASA";
-  }
-  return "JAJANAN";
-}
-
 export default function YoufeePage() {
   const [lang, setLang] = useState<Lang>("ID");
   const [orderMode, setOrderMode] = useState<OrderMode>("REGULER");
-  const [activeTab, setActiveTab] = useState<MainTab>("MARTABAK");
-  const [showMartabakGuide, setShowMartabakGuide] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<"MENU" | "INFO">("MENU");
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
 
   const [settings, setSettings] = useState<Settings>({});
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [toppings, setToppings] = useState<ToppingItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [logoError, setLogoError] = useState<boolean>(false);
-
-  // Testimoni state
-  const [failedTesti, setFailedTesti] = useState<Record<string, boolean>>({});
-  const [zoomImage, setZoomImage] = useState<string | null>(null);
 
   // Modals
   const [toppingModalItem, setToppingModalItem] = useState<MenuItem | null>(null);
@@ -332,11 +287,6 @@ export default function YoufeePage() {
 
   const canOrderFood = orderMode === "PO" ? isPoEnabled : isStoreOpen;
 
-  const visibleTestimonials = useMemo(
-    () => TESTIMONI_IMAGES.filter((src) => !failedTesti[src]),
-    [failedTesti]
-  );
-
   const getItemName = (item: MenuItem) => {
     if (lang === "EN" && item.Nama_EN) return item.Nama_EN;
     if (lang === "AR" && item.Nama_AR) return item.Nama_AR;
@@ -355,9 +305,18 @@ export default function YoufeePage() {
     return top.Nama_ID;
   };
 
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    menu.forEach((m) => {
+      if (m.Kategori) set.add(m.Kategori.trim());
+    });
+    return Array.from(set);
+  }, [menu]);
+
   const filteredMenu = useMemo(() => {
-    return menu.filter((item) => getItemGroup(item) === activeTab);
-  }, [menu, activeTab]);
+    if (selectedCategory === "ALL") return menu;
+    return menu.filter((m) => (m.Kategori || "").trim() === selectedCategory);
+  }, [menu, selectedCategory]);
 
   const availableToppings = useMemo(
     () => toppings.filter((top) => String(top.Tersedia || "YA").toUpperCase() === "YA"),
@@ -390,7 +349,7 @@ export default function YoufeePage() {
   const toggleTopping = (top: ToppingItem) => {
     if (!toppingModalItem) return;
     const maxCount = Number(toppingModalItem.Jumlah_Topping) || 1;
-    if (maxCount === 1) return;
+    if (maxCount === 1) return; // Paket 1 topping khusus Coklat
 
     const exists = selectedToppings.some((x) => x.ID === top.ID);
     if (exists) {
@@ -632,178 +591,173 @@ export default function YoufeePage() {
           </button>
         </section>
 
-        {/* 4 MAIN CATEGORY TABS */}
-        <nav className="flex border-b border-[#A88AED]/25 gap-5 overflow-x-auto no-scrollbar">
-          {(["MARTABAK", "JAJANAN", "CATERING", "JASA"] as MainTab[]).map((tabKey) => (
-            <button
-              key={tabKey}
-              onClick={() => setActiveTab(tabKey)}
-              className={`pb-2.5 text-sm font-bold border-b-2 whitespace-nowrap transition ${
-                activeTab === tabKey
-                  ? "border-[#6B4EFF] text-[#6B4EFF]"
-                  : "border-transparent text-gray-500 hover:text-[#231F20]"
-              }`}
-            >
-              {t.tabs[tabKey]}
-            </button>
-          ))}
-        </nav>
+        {/* MAIN TABS */}
+        <div className="flex border-b border-[#A88AED]/25 gap-6">
+          <button
+            onClick={() => setActiveTab("MENU")}
+            className={`pb-2.5 text-sm font-bold border-b-2 transition ${
+              activeTab === "MENU"
+                ? "border-[#6B4EFF] text-[#6B4EFF]"
+                : "border-transparent text-gray-500"
+            }`}
+          >
+            {t.tabMenu}
+          </button>
+          <button
+            onClick={() => setActiveTab("INFO")}
+            className={`pb-2.5 text-sm font-bold border-b-2 transition ${
+              activeTab === "INFO"
+                ? "border-[#6B4EFF] text-[#6B4EFF]"
+                : "border-transparent text-gray-500"
+            }`}
+          >
+            ℹ️ {t.tabInfo}
+          </button>
+        </div>
 
-        {/* PANDUAN & INFO KHUSUS MARTABAK */}
-        {activeTab === "MARTABAK" && (
-          <div className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm">
-            <button
-              type="button"
-              onClick={() => setShowMartabakGuide((prev) => !prev)}
-              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#6B4EFF] hover:bg-[#A88AED]/5 transition"
-            >
-              <span>ℹ️ {t.martabakGuideBtn}</span>
-              <span className="text-sm">{showMartabakGuide ? "▲" : "▼"}</span>
-            </button>
-            {showMartabakGuide && (
-              <div className="px-4 pb-4 pt-1 border-t border-[#A88AED]/15">
-                <ul className="space-y-2 text-xs text-gray-700 list-disc ps-4">
-                  {t.guidePoints.map((pt, i) => (
-                    <li key={i} className="leading-relaxed">
-                      {pt}
-                    </li>
-                  ))}
-                </ul>
+        {/* CONTENT */}
+        {activeTab === "MENU" ? (
+          <div className="space-y-4">
+            {/* DYNAMIC CATEGORY CHIPS */}
+            {categories.length > 0 && (
+              <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                <button
+                  onClick={() => setSelectedCategory("ALL")}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${
+                    selectedCategory === "ALL"
+                      ? "bg-[#231F20] text-[#FFFEEC] border-[#231F20]"
+                      : "bg-white text-gray-700 border-[#A88AED]/30"
+                  }`}
+                >
+                  {t.allCategories}
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${
+                      selectedCategory === cat
+                        ? "bg-[#A88AED] text-white border-[#A88AED]"
+                        : "bg-white text-gray-700 border-[#A88AED]/30"
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* MENU LIST */}
+            {loading ? (
+              <div className="text-center py-12 text-sm text-gray-500">{t.loading}</div>
+            ) : filteredMenu.length === 0 ? (
+              <div className="text-center py-12 text-sm text-gray-500">{t.emptyMenu}</div>
+            ) : (
+              <div className="space-y-3">
+                {filteredMenu.map((item) => {
+                  const available = String(item.Tersedia || "YA").toUpperCase() === "YA";
+                  const tipe = String(item.Tipe_Produk || "BIASA").toUpperCase();
+                  const price = Number(item.Harga_LE) || 0;
+                  const isService = tipe === "JASA_WA";
+                  const isMartabak = tipe === "MARTABAK_PAKET";
+
+                  return (
+                    <div
+                      key={item.ID}
+                      className={`bg-white rounded-2xl p-4 shadow-sm border border-[#A88AED]/20 flex gap-3.5 ${
+                        !available ? "opacity-60" : ""
+                      }`}
+                    >
+                      {item.URL_Foto && (
+                        <img
+                          src={item.URL_Foto}
+                          alt={getItemName(item)}
+                          className="w-20 h-20 rounded-xl object-cover bg-[#FFFEEC] shrink-0"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = "none";
+                          }}
+                        />
+                      )}
+
+                      <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                            <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#A88AED]/15 text-[#6B4EFF]">
+                              {item.Kategori}
+                            </span>
+                            {isService && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CBD83B]/40 text-[#231F20]">
+                                WhatsApp
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="font-bold text-sm leading-snug">{getItemName(item)}</h3>
+                          <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">
+                            {getItemDesc(item)}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <div>
+                            {price > 0 ? (
+                              <>
+                                <p className="font-extrabold text-sm text-[#231F20]">
+                                  {price} LE
+                                </p>
+                                <p className="text-[10px] text-gray-500">
+                                  ≈ Rp {(price * kursIdr).toLocaleString("id-ID")}
+                                </p>
+                              </>
+                            ) : (
+                              <p className="font-bold text-xs text-[#6B4EFF]">{t.priceTbd}</p>
+                            )}
+                          </div>
+
+                          {!available ? (
+                            <span className="text-xs font-bold text-red-500">{t.unavailable}</span>
+                          ) : isService || price <= 0 ? (
+                            <button
+                              onClick={() => setDetailModalItem(item)}
+                              className="px-3 py-1.5 rounded-xl bg-[#A88AED] hover:bg-[#9370e5] text-white text-xs font-bold transition"
+                            >
+                              {isService ? t.viewDetail : t.askPrice}
+                            </button>
+                          ) : isMartabak ? (
+                            <button
+                              disabled={!canOrderFood}
+                              onClick={() => openToppingModal(item)}
+                              className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition disabled:opacity-40"
+                            >
+                              {t.chooseTopping}
+                            </button>
+                          ) : (
+                            <button
+                              disabled={!canOrderFood}
+                              onClick={() => addItemToCart(item)}
+                              className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition disabled:opacity-40"
+                            >
+                              {t.addToCart}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
-        )}
-
-        {/* MENU / SERVICE LIST */}
-        {loading ? (
-          <div className="text-center py-12 text-sm text-gray-500">{t.loading}</div>
-        ) : filteredMenu.length === 0 ? (
-          <div className="text-center py-12 text-sm text-gray-500">{t.emptyMenu}</div>
         ) : (
-          <div className="space-y-3">
-            {filteredMenu.map((item) => {
-              const available = String(item.Tersedia || "YA").toUpperCase() === "YA";
-              const tipe = String(item.Tipe_Produk || "BIASA").toUpperCase();
-              const price = Number(item.Harga_LE) || 0;
-              const isService =
-                tipe === "JASA_WA" || activeTab === "CATERING" || activeTab === "JASA";
-              const isMartabak = tipe === "MARTABAK_PAKET" || activeTab === "MARTABAK";
-
-              return (
-                <div
-                  key={item.ID}
-                  className={`bg-white rounded-2xl p-4 shadow-sm border border-[#A88AED]/20 flex gap-3.5 ${
-                    !available ? "opacity-60" : ""
-                  }`}
-                >
-                  {item.URL_Foto && (
-                    <img
-                      src={item.URL_Foto}
-                      alt={getItemName(item)}
-                      className="w-20 h-20 rounded-xl object-cover bg-[#FFFEEC] shrink-0"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).style.display = "none";
-                      }}
-                    />
-                  )}
-
-                  <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#A88AED]/15 text-[#6B4EFF]">
-                          {item.Kategori}
-                        </span>
-                        {isService && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CBD83B]/40 text-[#231F20]">
-                            WhatsApp
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="font-bold text-sm leading-snug">{getItemName(item)}</h3>
-                      <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">
-                        {getItemDesc(item)}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <div>
-                        {price > 0 ? (
-                          <>
-                            <p className="font-extrabold text-sm text-[#231F20]">{price} LE</p>
-                            <p className="text-[10px] text-gray-500">
-                              ≈ Rp {(price * kursIdr).toLocaleString("id-ID")}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="font-bold text-xs text-[#6B4EFF]">{t.priceTbd}</p>
-                        )}
-                      </div>
-
-                      {!available ? (
-                        <span className="text-xs font-bold text-red-500">{t.unavailable}</span>
-                      ) : isService || price <= 0 ? (
-                        <button
-                          onClick={() => setDetailModalItem(item)}
-                          className="px-3 py-1.5 rounded-xl bg-[#A88AED] hover:bg-[#9370e5] text-white text-xs font-bold transition"
-                        >
-                          {isService ? t.viewDetail : t.askPrice}
-                        </button>
-                      ) : !canOrderFood ? (
-                        <span className="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-500 text-xs font-bold">
-                          {t.closedBtn}
-                        </span>
-                      ) : isMartabak ? (
-                        <button
-                          onClick={() => openToppingModal(item)}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition"
-                        >
-                          {t.chooseTopping}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => addItemToCart(item)}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition"
-                        >
-                          {t.addToCart}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* GALERI SCREENSHOT TESTIMONI (Khusus di dalam tab Menu Martabak) */}
-        {activeTab === "MARTABAK" && visibleTestimonials.length > 0 && (
-          <section className="pt-3 space-y-2.5">
-            <div>
-              <h2 className="font-extrabold text-sm text-[#231F20]">⭐ {t.testimoniTitle}</h2>
-              <p className="text-[11px] text-gray-500">{t.testimoniHint}</p>
-            </div>
-            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
-              {visibleTestimonials.map((src) => (
-                <button
-                  key={src}
-                  type="button"
-                  onClick={() => setZoomImage(src)}
-                  className="snap-start shrink-0 w-44 h-64 rounded-2xl overflow-hidden border border-[#A88AED]/25 bg-white shadow-sm"
-                >
-                  <img
-                    src={src}
-                    alt="Testimoni Pelanggan Youfee"
-                    className="w-full h-full object-cover"
-                    onError={() =>
-                      setFailedTesti((prev) => ({
-                        ...prev,
-                        [src]: true
-                      }))
-                    }
-                  />
-                </button>
+          /* INFO & GUIDE TAB */
+          <section className="bg-white rounded-2xl p-5 shadow-sm border border-[#A88AED]/20 space-y-3">
+            <h2 className="font-extrabold text-base text-[#6B4EFF]">{t.guideTitle}</h2>
+            <ul className="space-y-2.5 text-sm text-gray-700 list-disc ps-5">
+              {t.guidePoints.map((pt, i) => (
+                <li key={i} className="leading-relaxed">
+                  {pt}
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )}
       </main>
@@ -828,28 +782,6 @@ export default function YoufeePage() {
               </p>
             </div>
           </button>
-        </div>
-      )}
-
-      {/* ZOOM TESTIMONI MODAL */}
-      {zoomImage && (
-        <div
-          onClick={() => setZoomImage(null)}
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-        >
-          <div className="relative max-w-md w-full" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={() => setZoomImage(null)}
-              className="absolute -top-10 end-0 text-white text-sm font-bold bg-white/20 px-3 py-1 rounded-full"
-            >
-              ✕ {t.close}
-            </button>
-            <img
-              src={zoomImage}
-              alt="Detail Testimoni"
-              className="w-full max-h-[82vh] object-contain rounded-2xl bg-black"
-            />
-          </div>
         </div>
       )}
 

@@ -51,9 +51,84 @@ interface CartItem {
   priceLE: number;
 }
 
+interface GuideBlock {
+  heading: string;
+  lines: string[];
+}
+
+interface GuideSection {
+  title: string;
+  blocks: GuideBlock[];
+}
+
 const SCRIPT_URL = process.env.NEXT_PUBLIC_SCRIPT_URL || "";
 
-const TEXT = {
+// Daftar file screenshot testimoni di folder public/testimoni/
+// Pastikan nama file yang di-upload di GitHub: 1.jpg, 2.jpg, 3.jpg, dst.
+const TESTIMONI_IMAGES = [
+  "/testimoni/1.jpg",
+  "/testimoni/2.jpg",
+  "/testimoni/3.jpg",
+  "/testimoni/4.jpg",
+  "/testimoni/5.jpg"
+];
+
+const TEXT: Record<
+  Lang,
+  {
+    subtitle: string;
+    open: string;
+    closed: string;
+    location: string;
+    reguler: string;
+    po: string;
+    tabs: Record<MainTab, string>;
+    martabakGuideBtn: string;
+    testimoniTitle: string;
+    testimoniHint: string;
+    testimoniEmpty: string;
+    joinGroup: string;
+    loading: string;
+    emptyMenu: string;
+    chooseTopping: string;
+    addToCart: string;
+    viewDetail: string;
+    askPrice: string;
+    priceTbd: string;
+    unavailable: string;
+    closedBtn: string;
+    closedNotice: string;
+    toppingTitle: string;
+    toppingHintSingle: string;
+    toppingHintMulti: (n: number) => string;
+    wetBadge: string;
+    dryBadge: string;
+    confirmAdd: string;
+    detailTitle: string;
+    bookViaWa: string;
+    close: string;
+    viewCart: string;
+    checkoutTitle: string;
+    nameLabel: string;
+    waLabel: string;
+    areaLabel: string;
+    areaNasr: string;
+    areaDarasah: string;
+    darasahWarning: string;
+    addressLabel: string;
+    sharelocLabel: string;
+    poScheduleLabel: string;
+    notesLabel: string;
+    paymentLabel: string;
+    subtotal: string;
+    shipping: string;
+    total: string;
+    estIdr: string;
+    sendOrder: string;
+    sending: string;
+    guideSections: GuideSection[];
+  }
+> = {
   ID: {
     subtitle: "Aneka Jajanan, Catering & Jasa",
     open: "BUKA",
@@ -67,7 +142,11 @@ const TEXT = {
       CATERING: "Catering",
       JASA: "Jasa"
     },
-    martabakGuideBtn: "Panduan & Info Martabak (Penyimpanan, Pemanasan & Tausil)",
+    martabakGuideBtn: "Panduan & Info Lengkap Martabak (Estimasi, Menu, Tausil & Pembayaran)",
+    testimoniTitle: "Testimoni Pelanggan Martabak",
+    testimoniHint: "Geser untuk melihat • Ketuk gambar untuk memperbesar",
+    testimoniEmpty:
+      "Belum ada foto testimoni yang tampil. Upload screenshot ke folder public/testimoni/ dengan nama 1.jpg, 2.jpg, dst.",
     joinGroup: "Gabung Grup WhatsApp Youfee",
     loading: "Memuat menu terbaru...",
     emptyMenu: "Belum ada item yang tersedia di kategori ini.",
@@ -78,10 +157,12 @@ const TEXT = {
     priceTbd: "Tanya Admin",
     unavailable: "Habis / Tidak Tersedia",
     closedBtn: "Sedang Tutup",
-    closedNotice: "Pesanan reguler sedang tutup. Kamu tetap bisa melihat menu, ajukan PO, atau tanya layanan jasa via WA.",
+    closedNotice:
+      "Pesanan reguler sedang tutup. Kamu tetap bisa melihat menu, ajukan PO, atau tanya layanan jasa via WA.",
     toppingTitle: "Pilih Topping Martabak",
     toppingHintSingle: "Paket 1 topping khusus Coklat.",
-    toppingHintMulti: (n: number) => `Pilih tepat ${n} topping (wajib minimal 1 topping basah: Coklat/Susu).`,
+    toppingHintMulti: (n: number) =>
+      `Pilih tepat ${n} topping (wajib minimal 1 topping basah: Coklat/Susu).`,
     wetBadge: "Basah",
     dryBadge: "Kering",
     confirmAdd: "Masukkan Keranjang",
@@ -93,25 +174,135 @@ const TEXT = {
     nameLabel: "Nama Pemesan",
     waLabel: "Nomor WhatsApp Aktif",
     areaLabel: "Wilayah Pengiriman",
-    areaNasr: "Wilayah Sekitar (Nasr City)",
-    areaDarasah: "Darasah (Min. 4 porsi, Ongkir 30 LE)",
+    areaNasr: "Wilayah Sekitar (Ongkir standar pentausil)",
+    areaDarasah: "Darasah & Sekitarnya (Min. 4 porsi, Ongkir 30 LE)",
     darasahWarning: "Khusus pengiriman Darasah minimal 4 porsi makanan.",
-    addressLabel: "Detail Alamat & Patokan",
-    sharelocLabel: "Link Google Maps / Shareloc (Opsional)",
+    addressLabel: "Detail Alamat & Patokan Jelas (Wajib)",
+    sharelocLabel: "Link Google Maps / Shareloc (Sangat disarankan)",
     poScheduleLabel: "Jadwal Antar PO (Tanggal & Jam)",
     notesLabel: "Catatan Tambahan (Opsional)",
-    paymentLabel: "Metode Pembayaran",
+    paymentLabel: "Metode Pembayaran (Saat ini belum melayani QRIS)",
     subtotal: "Subtotal",
     shipping: "Ongkir",
     total: "Total",
     estIdr: "Estimasi IDR",
     sendOrder: "Kirim Pesanan ke WhatsApp",
     sending: "Mengirim pesanan...",
-    guidePoints: [
-      "Simpan martabak di wadah tertutup rapat. Tahan 1 hari di suhu ruang atau 2–3 hari di kulkas.",
-      "Untuk memanaskan kembali: gunakan teflon dengan api sangat kecil (tutup 2–3 menit tanpa minyak) atau microwave selama 20–30 detik.",
-      "Paket 2–4 topping wajib memilih minimal 1 topping basah (Coklat atau Susu).",
-      "Khusus pengiriman Darasah berlaku minimal 4 porsi dengan biaya tausil 30 LE."
+    guideSections: [
+      {
+        title: "📌 PANDUAN PEMESANAN",
+        blocks: [
+          {
+            heading: "➡ Freshly Baked (± 1 Jam):",
+            lines: [
+              "Martabak dibuat langsung saat pesanan masuk.",
+              "Waktu pembuatan sekitar ± 1 jam (belum termasuk waktu perjalanan pentausil).",
+              "Terima kasih banyak atas kesabarannya menunggu!"
+            ]
+          },
+          {
+            heading: "➡ Perubahan Pesanan:",
+            lines: [
+              "Perubahan menu/topping hanya dapat dilakukan sebelum martabak masuk proses pemberian topping.",
+              "Jika sudah mulai proses topping, pesanan tidak dapat diubah."
+            ]
+          },
+          {
+            heading: "➡ Sistem Pembelian:",
+            lines: [
+              "Hanya melayani tausil (tidak melayani takeaway).",
+              "Lokasi dapur ada di Ujung Asyir (dekat Tabbah)."
+            ]
+          }
+        ]
+      },
+      {
+        title: "🍫 DAFTAR MENU & ATURAN TOPPING",
+        blocks: [
+          {
+            heading: "Pilihan Topping:",
+            lines: [
+              "• Basah: Coklat & Susu",
+              "• Kering: Keju, Kacang & Oreo"
+            ]
+          },
+          {
+            heading: "Pilihan Paket:",
+            lines: [
+              "• 1 Topping – 95 LE (Khusus Coklat)",
+              "• 2 Topping – 100 LE",
+              "• 3 Topping – 110 LE",
+              "• 4 Topping – 120 LE",
+              "• 5 Topping – 130 LE"
+            ]
+          },
+          {
+            heading: "Catatan:",
+            lines: [
+              "Pemesanan 2 topping atau lebih, wajib menyertakan minimal 1 topping basah."
+            ]
+          }
+        ]
+      },
+      {
+        title: "🛵 INFO JANGKAUAN TAUSIL",
+        blocks: [
+          {
+            heading: "Wilayah Sekitar:",
+            lines: [
+              "• Tabbah",
+              "• Asyir",
+              "• Hay Tsamin",
+              "• Hay Tasi'",
+              "• Rob'ah",
+              "• Hay Sabi'",
+              "• Dan sekitarnya",
+              "(Ongkir menyesuaikan tarif standar pentausil)"
+            ]
+          },
+          {
+            heading: "Wilayah Khusus (Darasah & Sekitarnya):",
+            lines: [
+              "• Biaya Tausil: 30 LE",
+              "• Minimal Pemesanan: 4 Porsi",
+              "• Wajib menyertakan patokan lokasi yang jelas",
+              "• Share location agar memudahkan pentausil."
+            ]
+          }
+        ]
+      },
+      {
+        title: "💳 METODE PEMBAYARAN",
+        blocks: [
+          {
+            heading: "✿ Tunai / Cash:",
+            lines: [
+              "Bayar langsung ke pentausil saat pesanan sampai (mohon siapkan uang pas)."
+            ]
+          },
+          {
+            heading: "✿ Transfer Bank / E-Wallet:",
+            lines: [
+              "• BNI",
+              "• DANA",
+              "• SeaBank",
+              "(Catatan: Saat ini belum melayani QRIS)"
+            ]
+          }
+        ]
+      },
+      {
+        title: "🔥 PENYIMPANAN & PEMANASAN",
+        blocks: [
+          {
+            heading: "Tips agar martabak tetap lembut:",
+            lines: [
+              "• Simpan martabak di wadah tertutup rapat. Tahan 1 hari di suhu ruang atau 2–3 hari di kulkas.",
+              "• Untuk memanaskan kembali: gunakan teflon dengan api sangat kecil (tutup 2–3 menit tanpa minyak) atau microwave selama 20–30 detik."
+            ]
+          }
+        ]
+      }
     ]
   },
   EN: {
@@ -127,7 +318,11 @@ const TEXT = {
       CATERING: "Catering",
       JASA: "Services"
     },
-    martabakGuideBtn: "Martabak Guide & Info (Storage, Reheating & Delivery)",
+    martabakGuideBtn: "Complete Martabak Guide & Info (Prep Time, Menu, Delivery & Payment)",
+    testimoniTitle: "Customer Testimonials",
+    testimoniHint: "Swipe to browse • Tap image to zoom",
+    testimoniEmpty:
+      "No testimonial photos yet. Upload screenshots to public/testimoni/ as 1.jpg, 2.jpg, etc.",
     joinGroup: "Join Youfee WhatsApp Group",
     loading: "Loading latest menu...",
     emptyMenu: "No items available in this category yet.",
@@ -138,10 +333,12 @@ const TEXT = {
     priceTbd: "Ask Admin",
     unavailable: "Out of Stock",
     closedBtn: "Currently Closed",
-    closedNotice: "Regular orders are currently closed. You can still browse, place a Pre-Order, or inquire about services via WA.",
+    closedNotice:
+      "Regular orders are currently closed. You can still browse, place a Pre-Order, or inquire about services via WA.",
     toppingTitle: "Choose Martabak Toppings",
     toppingHintSingle: "1-topping package is Chocolate only.",
-    toppingHintMulti: (n: number) => `Select exactly ${n} toppings (at least 1 wet topping required: Chocolate/Milk).`,
+    toppingHintMulti: (n: number) =>
+      `Select exactly ${n} toppings (at least 1 wet topping required: Chocolate/Milk).`,
     wetBadge: "Wet",
     dryBadge: "Dry",
     confirmAdd: "Add to Cart",
@@ -153,25 +350,120 @@ const TEXT = {
     nameLabel: "Full Name",
     waLabel: "Active WhatsApp Number",
     areaLabel: "Delivery Area",
-    areaNasr: "Nasr City & Nearby",
-    areaDarasah: "Darasah (Min. 4 portions, 30 LE fee)",
+    areaNasr: "Nearby Areas (Standard courier rate)",
+    areaDarasah: "Darasah & Nearby (Min. 4 portions, 30 LE fee)",
     darasahWarning: "Darasah delivery requires a minimum of 4 food portions.",
-    addressLabel: "Full Address & Landmark",
-    sharelocLabel: "Google Maps Link (Optional)",
+    addressLabel: "Full Address & Clear Landmark (Required)",
+    sharelocLabel: "Google Maps / Share Location Link",
     poScheduleLabel: "Pre-Order Delivery Date & Time",
     notesLabel: "Additional Notes (Optional)",
-    paymentLabel: "Payment Method",
+    paymentLabel: "Payment Method (No QRIS)",
     subtotal: "Subtotal",
     shipping: "Delivery Fee",
     total: "Total",
     estIdr: "Est. IDR",
     sendOrder: "Send Order via WhatsApp",
     sending: "Submitting order...",
-    guidePoints: [
-      "Store martabak in an airtight container. Keeps 1 day at room temperature or 2–3 days in the fridge.",
-      "To reheat: warm on a covered pan over very low heat for 2–3 minutes (no oil), or microwave for 20–30 seconds.",
-      "2–4 topping packages require at least 1 wet topping (Chocolate or Condensed Milk).",
-      "Darasah delivery requires a minimum of 4 portions with a 30 LE delivery fee."
+    guideSections: [
+      {
+        title: "📌 ORDERING GUIDE",
+        blocks: [
+          {
+            heading: "➡ Freshly Baked (± 1 Hour):",
+            lines: [
+              "Martabak is made fresh when your order comes in.",
+              "Preparation time is around ± 1 hour (excluding courier travel time).",
+              "Thank you so much for your patience!"
+            ]
+          },
+          {
+            heading: "➡ Order Changes:",
+            lines: [
+              "Menu/topping changes can only be made before the topping stage begins.",
+              "Once topping has started, orders cannot be modified."
+            ]
+          },
+          {
+            heading: "➡ Order System:",
+            lines: [
+              "Delivery (tausil) only — no takeaway.",
+              "Kitchen location: Ujung Asyir (near Tabbah)."
+            ]
+          }
+        ]
+      },
+      {
+        title: "🍫 MENU & TOPPING RULES",
+        blocks: [
+          {
+            heading: "Topping Options:",
+            lines: [
+              "• Wet: Chocolate & Condensed Milk",
+              "• Dry: Cheese, Peanut & Oreo"
+            ]
+          },
+          {
+            heading: "Packages:",
+            lines: [
+              "• 1 Topping – 95 LE (Chocolate Only)",
+              "• 2 Toppings – 100 LE",
+              "• 3 Toppings – 110 LE",
+              "• 4 Toppings – 120 LE",
+              "• 5 Toppings – 130 LE"
+            ]
+          },
+          {
+            heading: "Note:",
+            lines: ["Orders of 2 or more toppings must include at least 1 wet topping."]
+          }
+        ]
+      },
+      {
+        title: "🛵 DELIVERY COVERAGE (TAUSIL)",
+        blocks: [
+          {
+            heading: "Nearby Areas:",
+            lines: [
+              "• Tabbah, Asyir, Hay Tsamin, Hay Tasi', Rob'ah, Hay Sabi', and surroundings",
+              "(Delivery fee follows standard courier rates)"
+            ]
+          },
+          {
+            heading: "Special Area (Darasah & Surroundings):",
+            lines: [
+              "• Delivery Fee: 30 LE",
+              "• Minimum Order: 4 Portions",
+              "• Must include a clear location landmark",
+              "• Share location to assist the courier."
+            ]
+          }
+        ]
+      },
+      {
+        title: "💳 PAYMENT METHODS",
+        blocks: [
+          {
+            heading: "✿ Cash:",
+            lines: ["Pay directly to the courier upon delivery (please prepare exact change)."]
+          },
+          {
+            heading: "✿ Bank Transfer / E-Wallet:",
+            lines: ["• BNI", "• DANA", "• SeaBank", "(Note: QRIS is currently not available)"]
+          }
+        ]
+      },
+      {
+        title: "🔥 STORAGE & REHEATING",
+        blocks: [
+          {
+            heading: "Tips to keep it soft:",
+            lines: [
+              "• Store in an airtight container. Keeps 1 day at room temperature or 2–3 days in the fridge.",
+              "• Reheat on a covered pan over very low heat for 2–3 minutes (no oil), or microwave for 20–30 seconds."
+            ]
+          }
+        ]
+      }
     ]
   },
   AR: {
@@ -187,7 +479,10 @@ const TEXT = {
       CATERING: "كاترينج",
       JASA: "خدمات"
     },
-    martabakGuideBtn: "إرشادات ومعلومات المرتبك (الحفظ، التسخين والتوصيل)",
+    martabakGuideBtn: "إرشادات ومعلومات المرتبك الكاملة (التحضير، القائمة، التوصيل والدفع)",
+    testimoniTitle: "آراء عملاء المرتبك",
+    testimoniHint: "اسحب للمشاهدة • اضغط على الصورة للتكبير",
+    testimoniEmpty: "لا توجد صور لآراء العملاء بعد. ارفع الصور في مجلد public/testimoni/ باسم 1.jpg، 2.jpg...",
     joinGroup: "انضم إلى مجموعة واتساب يوفي",
     loading: "جاري تحميل القائمة...",
     emptyMenu: "لا توجد عناصر متاحة في هذا القسم حالياً.",
@@ -198,10 +493,12 @@ const TEXT = {
     priceTbd: "اسأل الإدارة",
     unavailable: "غير متوفر",
     closedBtn: "مغلق حالياً",
-    closedNotice: "الطلبات العادية مغلقة حالياً. يمكنك تصفح القائمة، الطلب المسبق، أو الاستفسار عن الخدمات عبر واتساب.",
+    closedNotice:
+      "الطلبات العادية مغلقة حالياً. يمكنك تصفح القائمة، الطلب المسبق، أو الاستفسار عن الخدمات عبر واتساب.",
     toppingTitle: "اختر إضافات المرتبك",
     toppingHintSingle: "باقة إضافة واحدة خاصة بالشوكولاتة فقط.",
-    toppingHintMulti: (n: number) => `اختر ${n} إضافات بالضبط (يجب اختيار إضافة رطبة واحدة على الأقل: شوكولاتة/حليب).`,
+    toppingHintMulti: (n: number) =>
+      `اختر ${n} إضافات بالضبط (يجب اختيار إضافة رطبة واحدة على الأقل: شوكولاتة/حليب).`,
     wetBadge: "رطب",
     dryBadge: "جاف",
     confirmAdd: "إضافة إلى السلة",
@@ -213,25 +510,117 @@ const TEXT = {
     nameLabel: "الاسم",
     waLabel: "رقم الواتساب",
     areaLabel: "منطقة التوصيل",
-    areaNasr: "مدينة نصر وما حولها",
-    areaDarasah: "الدراسة (الحد الأدنى 4 حصص، توصيل 30 جنيه)",
+    areaNasr: "المناطق المجاورة (حسب تسعيرة المندوب)",
+    areaDarasah: "الدراسة وما حولها (الحد الأدنى 4 حصص، توصيل 30 جنيه)",
     darasahWarning: "توصيل الدراسة يتطلب 4 حصص على الأقل.",
-    addressLabel: "العنوان بالتفصيل وأقرب علامة",
-    sharelocLabel: "رابط الموقع على خرائط جوجل (اختياري)",
+    addressLabel: "العنوان بالتفصيل وأقرب علامة واضحة",
+    sharelocLabel: "رابط الموقع على خرائط جوجل",
     poScheduleLabel: "موعد التوصيل المطلوب (التاريخ والوقت)",
     notesLabel: "ملاحظات إضافية (اختياري)",
-    paymentLabel: "طريقة الدفع",
+    paymentLabel: "طريقة الدفع (لا يتوفر QRIS حالياً)",
     subtotal: "المجموع الفرعي",
     shipping: "رسوم التوصيل",
     total: "الإجمالي",
     estIdr: "التقدير بالروبية",
     sendOrder: "إرسال الطلب عبر واتساب",
     sending: "جاري إرسال الطلب...",
-    guidePoints: [
-      "يحفظ المرتبك في علبة محكمة الغلق لمدة يوم في حرارة الغرفة أو 2-3 أيام في الثلاجة.",
-      "للتسخين: ضعه في مقلاة مغطاة على نار هادئة جداً لمدة 2-3 دقائق بدون زيت، أو في الميكروويف لمدة 20-30 ثانية.",
-      "باقات 2-4 إضافات تتطلب اختيار إضافة رطبة واحدة على الأقل (شوكولاتة أو حليب).",
-      "توصيل منطقة الدراسة بحد أدنى 4 حصص مع رسوم توصيل 30 جنيه مصري."
+    guideSections: [
+      {
+        title: "📌 إرشادات الطلب",
+        blocks: [
+          {
+            heading: "➡ يُخبز طازجاً (± ساعة):",
+            lines: [
+              "يُحضّر المرتبك فور وصول الطلب.",
+              "وقت التحضير حوالي ساعة واحدة (لا يشمل وقت طريق المندوب).",
+              "شكراً جزيلاً لصبركم وانتظاركم!"
+            ]
+          },
+          {
+            heading: "➡ تعديل الطلب:",
+            lines: [
+              "يمكن تعديل القائمة/الإضافات فقط قبل بدء مرحلة وضع الإضافات.",
+              "إذا بدأت مرحلة الإضافات، لا يمكن تعديل الطلب."
+            ]
+          },
+          {
+            heading: "➡ نظام الشراء:",
+            lines: [
+              "توصيل فقط (لا يوجد استلام من المكان).",
+              "موقع المطبخ: أوجونج عشير (قرب التبة)."
+            ]
+          }
+        ]
+      },
+      {
+        title: "🍫 القائمة وشروط الإضافات",
+        blocks: [
+          {
+            heading: "خيارات الإضافات:",
+            lines: ["• رطبة: شوكولاتة وحليب", "• جافة: جبن، فول سوداني وأوريو"]
+          },
+          {
+            heading: "الباقات:",
+            lines: [
+              "• إضافة واحدة – 95 جنيه (شوكولاتة فقط)",
+              "• إضافتان – 100 جنيه",
+              "• 3 إضافات – 110 جنيه",
+              "• 4 إضافات – 120 جنيه",
+              "• 5 إضافات – 130 جنيه"
+            ]
+          },
+          {
+            heading: "ملاحظة:",
+            lines: ["عند طلب إضافتين أو أكثر، يجب اختيار إضافة رطبة واحدة على الأقل."]
+          }
+        ]
+      },
+      {
+        title: "🛵 نطاق التوصيل",
+        blocks: [
+          {
+            heading: "المناطق المجاورة:",
+            lines: [
+              "• التبة، العاشر، الحي الثامن، الحي التاسع، رابعة، الحي السابع وما حولها",
+              "(رسوم التوصيل حسب تسعيرة المندوب)"
+            ]
+          },
+          {
+            heading: "منطقة الدراسة وما حولها:",
+            lines: [
+              "• رسوم التوصيل: 30 جنيه",
+              "• الحد الأدنى للطلب: 4 حصص",
+              "• يجب ذكر علامة مكان واضحة",
+              "• إرسال الموقع لتسهيل وصول المندوب."
+            ]
+          }
+        ]
+      },
+      {
+        title: "💳 طرق الدفع",
+        blocks: [
+          {
+            heading: "✿ نقداً (كاش):",
+            lines: ["الدفع للمندوب عند الاستلام (يرجى تجهيز المبلغ بالضبط)."]
+          },
+          {
+            heading: "✿ تحويل بنكي / محفظة:",
+            lines: ["• BNI", "• DANA", "• SeaBank", "(ملاحظة: لا يتوفر QRIS حالياً)"]
+          }
+        ]
+      },
+      {
+        title: "🔥 الحفظ والتسخين",
+        blocks: [
+          {
+            heading: "نصائح للحفاظ على الطراوة:",
+            lines: [
+              "• يحفظ في علبة محكمة الغلق لمدة يوم في حرارة الغرفة أو 2-3 أيام في الثلاجة.",
+              "• للتسخين: في مقلاة مغطاة على نار هادئة جداً لمدة 2-3 دقائق بدون زيت، أو في الميكروويف لمدة 20-30 ثانية."
+            ]
+          }
+        ]
+      }
     ]
   }
 };
@@ -260,6 +649,10 @@ export default function YoufeePage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [logoError, setLogoError] = useState<boolean>(false);
 
+  // Testimoni state
+  const [failedTesti, setFailedTesti] = useState<Record<string, boolean>>({});
+  const [zoomImage, setZoomImage] = useState<string | null>(null);
+
   // Modals
   const [toppingModalItem, setToppingModalItem] = useState<MenuItem | null>(null);
   const [selectedToppings, setSelectedToppings] = useState<ToppingItem[]>([]);
@@ -275,7 +668,7 @@ export default function YoufeePage() {
   const [shareloc, setShareloc] = useState("");
   const [poSchedule, setPoSchedule] = useState("");
   const [notes, setNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState("Tunai / Cash");
+  const [paymentMethod, setPaymentMethod] = useState("Tunai / Cash (Siapkan Uang Pas)");
   const [submitting, setSubmitting] = useState(false);
 
   const t = TEXT[lang];
@@ -308,6 +701,11 @@ export default function YoufeePage() {
   const waAdmin = String(settings.wa_admin || "6282124859504").replace(/[^0-9]/g, "");
 
   const canOrderFood = orderMode === "PO" ? isPoEnabled : isStoreOpen;
+
+  const visibleTestimonials = useMemo(
+    () => TESTIMONI_IMAGES.filter((src) => !failedTesti[src]),
+    [failedTesti]
+  );
 
   const getItemName = (item: MenuItem) => {
     if (lang === "EN" && item.Nama_EN) return item.Nama_EN;
@@ -475,7 +873,7 @@ export default function YoufeePage() {
       `👤 Nama: ${customerName}`,
       `📱 No WA: ${customerWa}`,
       `📍 Wilayah: ${areaText}`,
-      `🏠 Alamat: ${address}`,
+      `🏠 Alamat & Patokan: ${address}`,
       shareloc ? `🗺️ Shareloc: ${shareloc}` : "",
       "",
       `*Daftar Pesanan:*`,
@@ -621,7 +1019,7 @@ export default function YoufeePage() {
           ))}
         </nav>
 
-        {/* PANDUAN & INFO KHUSUS MARTABAK (Hanya muncul di dalam tab Menu Martabak) */}
+        {/* PANDUAN & INFO LENGKAP KHUSUS MARTABAK */}
         {activeTab === "MARTABAK" && (
           <div className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm">
             <button
@@ -630,17 +1028,32 @@ export default function YoufeePage() {
               className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#6B4EFF] hover:bg-[#A88AED]/5 transition"
             >
               <span>ℹ️ {t.martabakGuideBtn}</span>
-              <span className="text-sm">{showMartabakGuide ? "▲" : "▼"}</span>
+              <span className="text-sm shrink-0">{showMartabakGuide ? "▲" : "▼"}</span>
             </button>
             {showMartabakGuide && (
-              <div className="px-4 pb-4 pt-1 border-t border-[#A88AED]/15">
-                <ul className="space-y-2 text-xs text-gray-700 list-disc ps-4">
-                  {t.guidePoints.map((pt, i) => (
-                    <li key={i} className="leading-relaxed">
-                      {pt}
-                    </li>
-                  ))}
-                </ul>
+              <div className="px-4 pb-5 pt-3 border-t border-[#A88AED]/15 space-y-5">
+                {t.guideSections.map((sec, idx) => (
+                  <div
+                    key={idx}
+                    className="space-y-2.5 pb-4 border-b border-[#A88AED]/15 last:border-b-0 last:pb-0"
+                  >
+                    <h3 className="text-xs font-extrabold tracking-wide text-[#6B4EFF]">
+                      {sec.title}
+                    </h3>
+                    <div className="space-y-2.5">
+                      {sec.blocks.map((blk, bIdx) => (
+                        <div key={bIdx} className="space-y-1">
+                          <p className="text-xs font-bold text-[#231F20]">{blk.heading}</p>
+                          <div className="space-y-0.5 ps-2 text-xs text-gray-700 leading-relaxed">
+                            {blk.lines.map((line, lIdx) => (
+                              <p key={lIdx}>{line}</p>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
@@ -657,7 +1070,8 @@ export default function YoufeePage() {
               const available = String(item.Tersedia || "YA").toUpperCase() === "YA";
               const tipe = String(item.Tipe_Produk || "BIASA").toUpperCase();
               const price = Number(item.Harga_LE) || 0;
-              const isService = tipe === "JASA_WA" || activeTab === "CATERING" || activeTab === "JASA";
+              const isService =
+                tipe === "JASA_WA" || activeTab === "CATERING" || activeTab === "JASA";
               const isMartabak = tipe === "MARTABAK_PAKET" || activeTab === "MARTABAK";
 
               return (
@@ -745,6 +1159,44 @@ export default function YoufeePage() {
             })}
           </div>
         )}
+
+        {/* GALERI SCREENSHOT TESTIMONI (Selalu tampil di dalam tab Menu Martabak) */}
+        {activeTab === "MARTABAK" && (
+          <section className="pt-4 space-y-2.5">
+            <div>
+              <h2 className="font-extrabold text-sm text-[#231F20]">⭐ {t.testimoniTitle}</h2>
+              <p className="text-[11px] text-gray-500">{t.testimoniHint}</p>
+            </div>
+            {visibleTestimonials.length > 0 ? (
+              <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+                {visibleTestimonials.map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => setZoomImage(src)}
+                    className="snap-start shrink-0 w-44 h-64 rounded-2xl overflow-hidden border border-[#A88AED]/25 bg-white shadow-sm"
+                  >
+                    <img
+                      src={src}
+                      alt="Testimoni Pelanggan Youfee"
+                      className="w-full h-full object-cover"
+                      onError={() =>
+                        setFailedTesti((prev) => ({
+                          ...prev,
+                          [src]: true
+                        }))
+                      }
+                    />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-dashed border-[#A88AED]/40 p-4 text-center text-xs text-gray-500">
+                {t.testimoniEmpty}
+              </div>
+            )}
+          </section>
+        )}
       </main>
 
       {/* FLOATING CART BAR */}
@@ -767,6 +1219,28 @@ export default function YoufeePage() {
               </p>
             </div>
           </button>
+        </div>
+      )}
+
+      {/* ZOOM TESTIMONI MODAL */}
+      {zoomImage && (
+        <div
+          onClick={() => setZoomImage(null)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+        >
+          <div className="relative max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setZoomImage(null)}
+              className="absolute -top-10 end-0 text-white text-sm font-bold bg-white/20 px-3 py-1 rounded-full"
+            >
+              ✕ {t.close}
+            </button>
+            <img
+              src={zoomImage}
+              alt="Detail Testimoni"
+              className="w-full max-h-[82vh] object-contain rounded-2xl bg-black"
+            />
+          </div>
         </div>
       )}
 
@@ -1013,9 +1487,12 @@ export default function YoufeePage() {
                   onChange={(e) => setPaymentMethod(e.target.value)}
                   className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
                 >
-                  <option value="Tunai / Cash">Tunai / Cash (LE)</option>
-                  <option value="Transfer IDR">Transfer IDR</option>
-                  <option value="InstaPay">InstaPay</option>
+                  <option value="Tunai / Cash (Siapkan Uang Pas)">
+                    Tunai / Cash (Siapkan Uang Pas)
+                  </option>
+                  <option value="Transfer BNI">Transfer BNI</option>
+                  <option value="DANA">DANA</option>
+                  <option value="SeaBank">SeaBank</option>
                 </select>
               </div>
 

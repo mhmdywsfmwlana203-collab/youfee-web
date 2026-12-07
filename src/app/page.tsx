@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 type Lang = "ID" | "EN" | "AR";
 type OrderMode = "REGULER" | "PO";
 type MainTab = "MARTABAK" | "JAJANAN" | "CATERING" | "JASA";
+type JasaSubKey = "KUCING" | "FOTOGRAFI";
 
 interface Settings {
   status_toko?: string;
@@ -39,13 +40,13 @@ interface ToppingItem {
   Nama_ID: string;
   Nama_EN?: string;
   Nama_AR?: string;
-  Jenis: string; // BASAH | KERING
+  Jenis: string;
   Tersedia?: string;
 }
 
 interface PanduanItem {
   ID: string;
-  Tab_Kategori: string; // MARTABAK | JAJANAN | CATERING | JASA
+  Tab_Kategori: string;
   Judul_Bar: string;
   Isi_Konten: string;
   Urutan?: number | string;
@@ -61,6 +62,38 @@ interface GaleriItem {
   Aktif?: string;
 }
 
+interface FotografiPaketItem {
+  ID: string;
+  Tipe: string; // PAKET | ADD_ON
+  Kategori?: string;
+  Nama_Paket: string;
+  Durasi_Satuan?: string;
+  Benefit_Rincian?: string;
+  Harga_LE: number | string;
+  Label?: string;
+  Tersedia?: string;
+}
+
+interface FotografiSopItem {
+  ID: string;
+  Kode_Bagian?: string;
+  Judul_Bagian: string;
+  Poin?: number | string;
+  Judul_Poin: string;
+  Isi_SOP: string;
+  Aktif?: string;
+}
+
+interface FotografiProfilItem {
+  ID: string;
+  Bagian: string; // WHAT_IVE_DONE | TOOLS
+  Kategori?: string;
+  Judul: string;
+  Subjudul_Atau_Peran?: string;
+  Tahun_Atau_Keterangan?: string;
+  Tampil?: string;
+}
+
 interface CartItem {
   cartKey: string;
   item: MenuItem;
@@ -71,7 +104,6 @@ interface CartItem {
 
 const SCRIPT_URL = process.env.NEXT_PUBLIC_SCRIPT_URL || "";
 
-// Data cadangan agar bar panduan selalu muncul meskipun Apps Script belum mengirim data panduan
 const DEFAULT_PANDUAN: PanduanItem[] = [
   {
     ID: "PND-1",
@@ -110,64 +142,20 @@ const DEFAULT_PANDUAN: PanduanItem[] = [
   },
   {
     ID: "PND-5",
-    Tab_Kategori: "JASA",
-    Judul_Bar: "Panduan Jasa Titip Kucing",
+    Tab_Kategori: "JASA_KUCING",
+    Judul_Bar: "Panduan & SOP Titip Kucing",
     Isi_Konten:
-      "Rincian syarat, fasilitas, dan SOP penitipan kucing menyusul. Silakan chat admin untuk info sementara.",
+      "Rincian syarat, fasilitas, dan SOP penitipan kucing menyusul. Silakan chat admin untuk info sementara dan ketersediaan slot.",
     Urutan: 1,
     Aktif: "YA"
   },
   {
     ID: "PND-6",
-    Tab_Kategori: "JASA",
+    Tab_Kategori: "JASA_FOTOGRAFI",
     Judul_Bar: "Panduan Jasa Fotografi",
     Isi_Konten:
       "Ketentuan booking, DP, jadwal sesi foto wisuda/traveling, dan pengiriman file akan dilengkapi di sini.",
-    Urutan: 2,
-    Aktif: "YA"
-  }
-];
-
-// Data cadangan galeri agar bar Testimoni & Portofolio selalu muncul
-const DEFAULT_GALERI: GaleriItem[] = [
-  {
-    ID: "GAL-1",
-    Tab_Kategori: "MARTABAK",
-    Judul_Galeri: "Testimoni Pelanggan",
-    URL_Foto: "/testimoni/1.jpg",
-    Caption: "Testimoni Pelanggan 1",
-    Aktif: "YA"
-  },
-  {
-    ID: "GAL-2",
-    Tab_Kategori: "MARTABAK",
-    Judul_Galeri: "Testimoni Pelanggan",
-    URL_Foto: "/testimoni/2.jpg",
-    Caption: "Testimoni Pelanggan 2",
-    Aktif: "YA"
-  },
-  {
-    ID: "GAL-3",
-    Tab_Kategori: "MARTABAK",
-    Judul_Galeri: "Testimoni Pelanggan",
-    URL_Foto: "/testimoni/3.jpg",
-    Caption: "Testimoni Pelanggan 3",
-    Aktif: "YA"
-  },
-  {
-    ID: "GAL-4",
-    Tab_Kategori: "JASA",
-    Judul_Galeri: "Portofolio Fotografi",
-    URL_Foto: "/portofolio/1.jpg",
-    Caption: "Portofolio Wisuda / Traveling 1",
-    Aktif: "YA"
-  },
-  {
-    ID: "GAL-5",
-    Tab_Kategori: "JASA",
-    Judul_Galeri: "Portofolio Fotografi",
-    URL_Foto: "/portofolio/2.jpg",
-    Caption: "Portofolio Wisuda / Traveling 2",
+    Urutan: 1,
     Aktif: "YA"
   }
 ];
@@ -186,12 +174,22 @@ const TEXT = {
       CATERING: "Catering",
       JASA: "Jasa"
     },
+    jasaPrompt: "Pilih layanan jasa di bawah ini untuk melihat SOP, Price List & detail lainnya:",
+    jasaKucingTitle: "Jasa Titip Kucing",
+    jasaKucingDesc: "Penitipan kucing aman & terawat di area Nasr City • Klik untuk lihat SOP & harga",
+    jasaFotoTitle: "Jasa Fotografi",
+    jasaFotoDesc: "Wisuda, potret personal, grup, event & traveling • Klik untuk lihat SOP, paket & portofolio",
+    sopFotoTitle: "Panduan & SOP Fotografi",
+    profilFotoTitle: "Pengalaman & Tools Fotografer",
+    paketUtamaTitle: "Daftar Paket Fotografi",
+    addonTitle: "Add-On / Tambahan",
+    priceListTitle: "Daftar Harga & Layanan",
+    bookNowWa: "Booking / Tanya via WA",
     joinGroup: "Gabung Grup WhatsApp Youfee",
     loading: "Memuat data terbaru...",
     emptyMenu: "Belum ada item yang tersedia di kategori ini.",
     galleryHint: "Geser untuk melihat • Ketuk foto untuk memperbesar",
-    galleryEmpty:
-      "Foto belum muncul. Pastikan file foto sudah ada di folder public/testimoni/ atau public/portofolio/ sesuai nama di Google Sheets.",
+    galleryEmpty: "Foto belum tersedia. Cek link Google Drive di tab Galeri_Media.",
     chooseTopping: "Pilih Topping",
     addToCart: "+ Tambah",
     viewDetail: "Lihat Detail / Booking WA",
@@ -244,6 +242,17 @@ const TEXT = {
       CATERING: "Catering",
       JASA: "Services"
     },
+    jasaPrompt: "Tap a service below to view SOP, Price List, and details:",
+    jasaKucingTitle: "Cat Boarding Service",
+    jasaKucingDesc: "Safe & caring cat boarding in Nasr City • Tap for SOP & rates",
+    jasaFotoTitle: "Photography Service",
+    jasaFotoDesc: "Graduation, portrait, group, event & travel • Tap for SOP, packages & portfolio",
+    sopFotoTitle: "Photography SOP & Terms",
+    profilFotoTitle: "Experience & Tools",
+    paketUtamaTitle: "Photography Packages",
+    addonTitle: "Add-Ons",
+    priceListTitle: "Price List & Services",
+    bookNowWa: "Book / Inquire via WA",
     joinGroup: "Join Youfee WhatsApp Group",
     loading: "Loading latest data...",
     emptyMenu: "No items available in this category yet.",
@@ -301,6 +310,17 @@ const TEXT = {
       CATERING: "كاترينج",
       JASA: "خدمات"
     },
+    jasaPrompt: "اضغط على الخدمة أدناه لعرض الشروط وقائمة الأسعار:",
+    jasaKucingTitle: "فندقة ورعاية القطط",
+    jasaKucingDesc: "إيواء ورعاية آمنة للقطط في مدينة نصر • اضغط للتفاصيل والأسعار",
+    jasaFotoTitle: "خدمات التصوير الفوتوغرافي",
+    jasaFotoDesc: "تصوير التخرج، بورتريه، فعاليات ورحلات • اضغط للباقات والأعمال",
+    sopFotoTitle: "شروط وإرشادات التصوير",
+    profilFotoTitle: "الخبرات والأدوات",
+    paketUtamaTitle: "باقات التصوير",
+    addonTitle: "إضافات اختيارية",
+    priceListTitle: "قائمة الأسعار والخدمات",
+    bookNowWa: "حجز / استفسار عبر واتساب",
     joinGroup: "انضم إلى مجموعة واتساب يوفي",
     loading: "جاري تحميل البيانات...",
     emptyMenu: "لا توجد عناصر متاحة في هذا القسم حالياً.",
@@ -347,6 +367,13 @@ const TEXT = {
   }
 };
 
+function parsePriceLE(val: number | string | undefined): number {
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  if (!val) return 0;
+  const cleaned = String(val).replace(/\./g, "").replace(/,/g, "").replace(/[^0-9]/g, "");
+  return Number(cleaned) || 0;
+}
+
 function getItemGroup(item: MenuItem): MainTab {
   const cat = String(item.Kategori || "").toLowerCase();
   const tipe = String(item.Tipe_Produk || "").toUpperCase();
@@ -363,12 +390,16 @@ export default function YoufeePage() {
   const [lang, setLang] = useState<Lang>("ID");
   const [orderMode, setOrderMode] = useState<OrderMode>("REGULER");
   const [activeTab, setActiveTab] = useState<MainTab>("MARTABAK");
+  const [selectedJasa, setSelectedJasa] = useState<JasaSubKey | null>(null);
 
   const [settings, setSettings] = useState<Settings>({});
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [toppings, setToppings] = useState<ToppingItem[]>([]);
   const [panduanList, setPanduanList] = useState<PanduanItem[]>(DEFAULT_PANDUAN);
-  const [galeriList, setGaleriList] = useState<GaleriItem[]>(DEFAULT_GALERI);
+  const [galeriList, setGaleriList] = useState<GaleriItem[]>([]);
+  const [fotografiPaket, setFotografiPaket] = useState<FotografiPaketItem[]>([]);
+  const [fotografiSop, setFotografiSop] = useState<FotografiSopItem[]>([]);
+  const [fotografiProfil, setFotografiProfil] = useState<FotografiProfilItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [logoError, setLogoError] = useState<boolean>(false);
 
@@ -411,12 +442,20 @@ export default function YoufeePage() {
         setMenu(Array.isArray(data.menu) ? data.menu : []);
         setToppings(Array.isArray(data.toppings) ? data.toppings : []);
 
-        // Pakai data dari Google Sheets jika sudah tersedia; jika belum, tetap pakai DEFAULT
         if (Array.isArray(data.panduan) && data.panduan.length > 0) {
           setPanduanList(data.panduan);
         }
-        if (Array.isArray(data.galeri) && data.galeri.length > 0) {
+        if (Array.isArray(data.galeri)) {
           setGaleriList(data.galeri);
+        }
+        if (Array.isArray(data.fotografiPaket)) {
+          setFotografiPaket(data.fotografiPaket);
+        }
+        if (Array.isArray(data.fotografiSop)) {
+          setFotografiSop(data.fotografiSop);
+        }
+        if (Array.isArray(data.fotografiProfil)) {
+          setFotografiProfil(data.fotografiProfil);
         }
       } catch (err) {
         console.error("Gagal memuat data Youfee:", err);
@@ -437,22 +476,26 @@ export default function YoufeePage() {
     setOpenBars((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const activePanduan = useMemo(() => {
+  // Helper filter Panduan berdasarkan Tab_Kategori
+  const getPanduanFor = (targetKeys: string[]) => {
+    const upperKeys = targetKeys.map((k) => k.toUpperCase());
     return panduanList
       .filter(
         (p) =>
-          String(p.Tab_Kategori || "").toUpperCase().trim() === activeTab &&
+          upperKeys.includes(String(p.Tab_Kategori || "").toUpperCase().trim()) &&
           String(p.Aktif || "YA").toUpperCase() === "YA"
       )
       .sort((a, b) => (Number(a.Urutan) || 99) - (Number(b.Urutan) || 99));
-  }, [panduanList, activeTab]);
+  };
 
-  const activeGalleries = useMemo(() => {
+  // Helper filter Galeri berdasarkan Tab_Kategori
+  const getGalleriesFor = (targetKeys: string[]) => {
+    const upperKeys = targetKeys.map((k) => k.toUpperCase());
     const groups: Record<string, GaleriItem[]> = {};
     galeriList
       .filter(
         (g) =>
-          String(g.Tab_Kategori || "").toUpperCase().trim() === activeTab &&
+          upperKeys.includes(String(g.Tab_Kategori || "").toUpperCase().trim()) &&
           String(g.Aktif || "YA").toUpperCase() === "YA" &&
           Boolean(g.URL_Foto)
       )
@@ -462,7 +505,124 @@ export default function YoufeePage() {
         groups[title].push(g);
       });
     return Object.entries(groups);
-  }, [galeriList, activeTab]);
+  };
+
+  const activePanduan = useMemo(
+    () => (activeTab === "JASA" ? [] : getPanduanFor([activeTab])),
+    [panduanList, activeTab]
+  );
+
+  const activeGalleries = useMemo(
+    () => (activeTab === "JASA" ? [] : getGalleriesFor([activeTab])),
+    [galeriList, activeTab]
+  );
+
+  // Data khusus Jasa Titip Kucing
+  const kucingPanduan = useMemo(() => {
+    const byKey = getPanduanFor(["JASA_KUCING", "TITIP_KUCING"]);
+    if (byKey.length > 0) return byKey;
+    return panduanList.filter(
+      (p) =>
+        String(p.Tab_Kategori || "").toUpperCase() === "JASA" &&
+        String(p.Judul_Bar || "").toLowerCase().includes("kucing") &&
+        String(p.Aktif || "YA").toUpperCase() === "YA"
+    );
+  }, [panduanList]);
+
+  const kucingGalleries = useMemo(
+    () => getGalleriesFor(["JASA_KUCING", "TITIP_KUCING"]),
+    [galeriList]
+  );
+
+  const kucingItems = useMemo(
+    () =>
+      menu.filter(
+        (item) =>
+          String(item.Kategori || "").toLowerCase().includes("kucing") ||
+          String(item.Nama_ID || "").toLowerCase().includes("kucing")
+      ),
+    [menu]
+  );
+
+  // Data khusus Jasa Fotografi
+  const fotoPanduan = useMemo(() => {
+    const byKey = getPanduanFor(["JASA_FOTOGRAFI", "FOTOGRAFI"]);
+    if (byKey.length > 0) return byKey;
+    return panduanList.filter(
+      (p) =>
+        String(p.Tab_Kategori || "").toUpperCase() === "JASA" &&
+        String(p.Judul_Bar || "").toLowerCase().includes("foto") &&
+        String(p.Aktif || "YA").toUpperCase() === "YA"
+    );
+  }, [panduanList]);
+
+  const fotoGalleries = useMemo(() => {
+    const byKey = getGalleriesFor(["JASA_FOTOGRAFI", "FOTOGRAFI"]);
+    if (byKey.length > 0) return byKey;
+    return getGalleriesFor(["JASA"]);
+  }, [galeriList]);
+
+  const fotoSopGrouped = useMemo(() => {
+    const groups: Record<string, FotografiSopItem[]> = {};
+    fotografiSop
+      .filter((s) => String(s.Aktif || "YA").toUpperCase() === "YA")
+      .forEach((s) => {
+        const label = s.Kode_Bagian ? `${s.Kode_Bagian}. ${s.Judul_Bagian}` : s.Judul_Bagian;
+        if (!groups[label]) groups[label] = [];
+        groups[label].push(s);
+      });
+    return Object.entries(groups);
+  }, [fotografiSop]);
+
+  const fotoPaketUtama = useMemo(
+    () =>
+      fotografiPaket.filter(
+        (p) =>
+          String(p.Tipe || "").toUpperCase() === "PAKET" &&
+          String(p.Tersedia || "YA").toUpperCase() === "YA"
+      ),
+    [fotografiPaket]
+  );
+
+  const fotoAddOns = useMemo(
+    () =>
+      fotografiPaket.filter(
+        (p) =>
+          String(p.Tipe || "").toUpperCase() === "ADD_ON" &&
+          String(p.Tersedia || "YA").toUpperCase() === "YA"
+      ),
+    [fotografiPaket]
+  );
+
+  const fotoProfilExp = useMemo(
+    () =>
+      fotografiProfil.filter(
+        (p) =>
+          String(p.Bagian || "").toUpperCase() === "WHAT_IVE_DONE" &&
+          String(p.Tampil || "YA").toUpperCase() === "YA"
+      ),
+    [fotografiProfil]
+  );
+
+  const fotoProfilTools = useMemo(
+    () =>
+      fotografiProfil.filter(
+        (p) =>
+          String(p.Bagian || "").toUpperCase() === "TOOLS" &&
+          String(p.Tampil || "YA").toUpperCase() === "YA"
+      ),
+    [fotografiProfil]
+  );
+
+  const fotoFallbackMenu = useMemo(
+    () =>
+      menu.filter(
+        (item) =>
+          String(item.Kategori || "").toLowerCase().includes("foto") ||
+          String(item.Nama_ID || "").toLowerCase().includes("foto")
+      ),
+    [menu]
+  );
 
   const filteredMenu = useMemo(() => {
     return menu.filter((item) => getItemGroup(item) === activeTab);
@@ -537,7 +697,7 @@ export default function YoufeePage() {
   }, [toppingModalItem, selectedToppings]);
 
   const addItemToCart = (item: MenuItem, chosenToppings: ToppingItem[] = []) => {
-    const price = Number(item.Harga_LE) || 0;
+    const price = parsePriceLE(item.Harga_LE);
     const topIds = chosenToppings
       .map((x) => x.ID)
       .sort()
@@ -563,14 +723,13 @@ export default function YoufeePage() {
     );
   };
 
-  const handleBookServiceWA = (item: MenuItem) => {
-    const name = getItemName(item);
+  const openWaDirect = (serviceLabel: string) => {
     const msg =
       lang === "EN"
-        ? `Hello Youfee Admin, I would like to inquire/book: *${name}* (${item.Kategori}). Could you share more details?`
+        ? `Hello Youfee Admin, I would like to inquire/book: *${serviceLabel}*. Could you share more details & availability?`
         : lang === "AR"
-        ? `مرحباً إدارة يوفي، أود الاستفسار أو الحجز لخدمة: *${name}* (${item.Kategori}). هل يمكن تزويدي بالتفاصيل؟`
-        : `Halo Admin Youfee, saya ingin tanya/booking untuk: *${name}* (${item.Kategori}). Boleh minta info rincian & ketersediaannya?`;
+        ? `مرحباً إدارة يوفي، أود الاستفسار أو الحجز لخدمة: *${serviceLabel}*. هل يمكن تزويدي بالتفاصيل والمواعيد المتاحة؟`
+        : `Halo Admin Youfee, saya ingin tanya/booking untuk: *${serviceLabel}*. Boleh minta info rincian & ketersediaan jadwalnya?`;
 
     window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(msg)}`, "_blank");
   };
@@ -648,6 +807,100 @@ export default function YoufeePage() {
     setCart([]);
     setCartOpen(false);
     window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(waMessage)}`, "_blank");
+  };
+
+  // Komponen reusable untuk render bar panduan buka-tutup
+  const renderPanduanBars = (items: PanduanItem[], prefix: string) => {
+    if (items.length === 0) return null;
+    return (
+      <div className="space-y-2">
+        {items.map((bar) => {
+          const barKey = `${prefix}_panduan_${bar.ID}`;
+          const isOpen = !!openBars[barKey];
+          return (
+            <div
+              key={bar.ID}
+              className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm"
+            >
+              <button
+                type="button"
+                onClick={() => toggleBar(barKey)}
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#6B4EFF] hover:bg-[#A88AED]/5 transition"
+              >
+                <span>📌 {bar.Judul_Bar}</span>
+                <span className="text-sm shrink-0">{isOpen ? "▲" : "▼"}</span>
+              </button>
+              {isOpen && (
+                <div className="px-4 pb-4 pt-2 border-t border-[#A88AED]/15 text-xs text-gray-700 whitespace-pre-line leading-relaxed">
+                  {bar.Isi_Konten}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  // Komponen reusable untuk render bar galeri buka-tutup
+  const renderGalleryBars = (galleries: [string, GaleriItem[]][], prefix: string) => {
+    if (galleries.length === 0) return null;
+    return (
+      <div className="space-y-2">
+        {galleries.map(([judulGaleri, items]) => {
+          const galKey = `${prefix}_galeri_${judulGaleri}`;
+          const isOpen = !!openBars[galKey];
+          const validItems = items.filter((img) => !failedImages[img.URL_Foto]);
+
+          return (
+            <div
+              key={galKey}
+              className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm"
+            >
+              <button
+                type="button"
+                onClick={() => toggleBar(galKey)}
+                className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#231F20] hover:bg-[#A88AED]/5 transition"
+              >
+                <span>🖼️ {judulGaleri}</span>
+                <span className="text-sm shrink-0 text-[#6B4EFF]">{isOpen ? "▲" : "▼"}</span>
+              </button>
+              {isOpen && (
+                <div className="px-4 pb-4 pt-2 border-t border-[#A88AED]/15 space-y-2">
+                  <p className="text-[11px] text-gray-500">{t.galleryHint}</p>
+                  {validItems.length > 0 ? (
+                    <div className="flex gap-3 overflow-x-auto pb-1 snap-x">
+                      {validItems.map((img) => (
+                        <button
+                          key={img.ID}
+                          type="button"
+                          onClick={() => setZoomImage({ src: img.URL_Foto, caption: img.Caption })}
+                          className="snap-start shrink-0 w-40 h-56 rounded-xl overflow-hidden border border-[#A88AED]/25 bg-[#FFFEEC]"
+                        >
+                          <img
+                            src={img.URL_Foto}
+                            alt={img.Caption || judulGaleri}
+                            className="w-full h-full object-cover"
+                            onError={() =>
+                              setFailedImages((prev) => ({
+                                ...prev,
+                                [img.URL_Foto]: true
+                              }))
+                            }
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-500 py-2">{t.galleryEmpty}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
@@ -733,37 +986,42 @@ export default function YoufeePage() {
           )}
         </section>
 
-        {/* MODE ORDER TOGGLE */}
-        <section className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-[#A88AED]/20">
-          <button
-            onClick={() => setOrderMode("REGULER")}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
-              orderMode === "REGULER"
-                ? "bg-[#CBD83B] text-[#231F20] shadow-sm"
-                : "text-gray-600 hover:bg-gray-50"
-            }`}
-          >
-            {t.reguler}
-          </button>
-          <button
-            onClick={() => isPoEnabled && setOrderMode("PO")}
-            disabled={!isPoEnabled}
-            className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
-              orderMode === "PO"
-                ? "bg-[#CBD83B] text-[#231F20] shadow-sm"
-                : "text-gray-600 hover:bg-gray-50"
-            } ${!isPoEnabled ? "opacity-40 cursor-not-allowed" : ""}`}
-          >
-            📅 {t.po}
-          </button>
-        </section>
+        {/* MODE ORDER TOGGLE (Tampil untuk makanan/catering) */}
+        {activeTab !== "JASA" && (
+          <section className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-2xl shadow-sm border border-[#A88AED]/20">
+            <button
+              onClick={() => setOrderMode("REGULER")}
+              className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
+                orderMode === "REGULER"
+                  ? "bg-[#CBD83B] text-[#231F20] shadow-sm"
+                  : "text-gray-600 hover:bg-gray-50"
+              }`}
+            >
+              {t.reguler}
+            </button>
+            <button
+              onClick={() => isPoEnabled && setOrderMode("PO")}
+              disabled={!isPoEnabled}
+              className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
+                orderMode === "PO"
+                  ? "bg-[#CBD83B] text-[#231F20] shadow-sm"
+                  : "text-gray-600 hover:bg-gray-50"
+              } ${!isPoEnabled ? "opacity-40 cursor-not-allowed" : ""}`}
+            >
+              📅 {t.po}
+            </button>
+          </section>
+        )}
 
         {/* 4 MAIN CATEGORY TABS */}
         <nav className="flex border-b border-[#A88AED]/25 gap-5 overflow-x-auto no-scrollbar">
           {(["MARTABAK", "JAJANAN", "CATERING", "JASA"] as MainTab[]).map((tabKey) => (
             <button
               key={tabKey}
-              onClick={() => setActiveTab(tabKey)}
+              onClick={() => {
+                setActiveTab(tabKey);
+                if (tabKey !== "JASA") setSelectedJasa(null);
+              }}
               className={`pb-2.5 text-sm font-bold border-b-2 whitespace-nowrap transition ${
                 activeTab === tabKey
                   ? "border-[#6B4EFF] text-[#6B4EFF]"
@@ -775,195 +1033,474 @@ export default function YoufeePage() {
           ))}
         </nav>
 
-        {/* BAR BUKA-TUTUP PANDUAN & INFORMASI */}
-        {activePanduan.length > 0 && (
-          <div className="space-y-2">
-            {activePanduan.map((bar) => {
-              const barKey = `panduan_${bar.ID}`;
-              const isOpen = !!openBars[barKey];
-              return (
-                <div
-                  key={bar.ID}
-                  className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleBar(barKey)}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#6B4EFF] hover:bg-[#A88AED]/5 transition"
-                  >
-                    <span>📌 {bar.Judul_Bar}</span>
-                    <span className="text-sm shrink-0">{isOpen ? "▲" : "▼"}</span>
-                  </button>
-                  {isOpen && (
-                    <div className="px-4 pb-4 pt-2 border-t border-[#A88AED]/15 text-xs text-gray-700 whitespace-pre-line leading-relaxed">
-                      {bar.Isi_Konten}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* BAR BUKA-TUTUP GALERI FOTO (Testimoni Pelanggan / Portofolio Fotografi) */}
-        {activeGalleries.length > 0 && (
-          <div className="space-y-2">
-            {activeGalleries.map(([judulGaleri, items]) => {
-              const galKey = `galeri_${activeTab}_${judulGaleri}`;
-              const isOpen = !!openBars[galKey];
-              const validItems = items.filter((img) => !failedImages[img.URL_Foto]);
-
-              return (
-                <div
-                  key={galKey}
-                  className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleBar(galKey)}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#231F20] hover:bg-[#A88AED]/5 transition"
-                  >
-                    <span>🖼️ {judulGaleri}</span>
-                    <span className="text-sm shrink-0 text-[#6B4EFF]">{isOpen ? "▲" : "▼"}</span>
-                  </button>
-                  {isOpen && (
-                    <div className="px-4 pb-4 pt-2 border-t border-[#A88AED]/15 space-y-2">
-                      <p className="text-[11px] text-gray-500">{t.galleryHint}</p>
-                      {validItems.length > 0 ? (
-                        <div className="flex gap-3 overflow-x-auto pb-1 snap-x">
-                          {validItems.map((img) => (
-                            <button
-                              key={img.ID}
-                              type="button"
-                              onClick={() =>
-                                setZoomImage({ src: img.URL_Foto, caption: img.Caption })
-                              }
-                              className="snap-start shrink-0 w-40 h-56 rounded-xl overflow-hidden border border-[#A88AED]/25 bg-[#FFFEEC]"
-                            >
-                              <img
-                                src={img.URL_Foto}
-                                alt={img.Caption || judulGaleri}
-                                className="w-full h-full object-cover"
-                                onError={() =>
-                                  setFailedImages((prev) => ({
-                                    ...prev,
-                                    [img.URL_Foto]: true
-                                  }))
-                                }
-                              />
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-xs text-gray-500 py-2">{t.galleryEmpty}</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* DAFTAR MENU / PRICE LIST */}
-        {loading ? (
-          <div className="text-center py-12 text-sm text-gray-500">{t.loading}</div>
-        ) : filteredMenu.length === 0 ? (
-          <div className="text-center py-12 text-sm text-gray-500">{t.emptyMenu}</div>
-        ) : (
+        {/* =================== KHUSUS TAB JASA (BERTINGKAT: TITIP KUCING & FOTOGRAFI) =================== */}
+        {activeTab === "JASA" ? (
           <div className="space-y-3">
-            {filteredMenu.map((item) => {
-              const available = String(item.Tersedia || "YA").toUpperCase() === "YA";
-              const tipe = String(item.Tipe_Produk || "BIASA").toUpperCase();
-              const price = Number(item.Harga_LE) || 0;
-              const isService =
-                tipe === "JASA_WA" || activeTab === "CATERING" || activeTab === "JASA";
-              const isMartabak = tipe === "MARTABAK_PAKET" || activeTab === "MARTABAK";
+            <p className="text-xs text-gray-600 font-medium">{t.jasaPrompt}</p>
 
-              return (
-                <div
-                  key={item.ID}
-                  className={`bg-white rounded-2xl p-4 shadow-sm border border-[#A88AED]/20 flex gap-3.5 ${
-                    !available ? "opacity-60" : ""
-                  }`}
-                >
-                  {item.URL_Foto && (
-                    <img
-                      src={item.URL_Foto}
-                      alt={getItemName(item)}
-                      className="w-20 h-20 rounded-xl object-cover bg-[#FFFEEC] shrink-0"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).style.display = "none";
-                      }}
-                    />
-                  )}
-
-                  <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                        <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#A88AED]/15 text-[#6B4EFF]">
-                          {item.Kategori}
-                        </span>
-                        {isService && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CBD83B]/40 text-[#231F20]">
-                            WhatsApp
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="font-bold text-sm leading-snug">{getItemName(item)}</h3>
-                      <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">
-                        {getItemDesc(item)}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <div>
-                        {price > 0 ? (
-                          <>
-                            <p className="font-extrabold text-sm text-[#231F20]">{price} LE</p>
-                            <p className="text-[10px] text-gray-500">
-                              ≈ Rp {(price * kursIdr).toLocaleString("id-ID")}
-                            </p>
-                          </>
-                        ) : (
-                          <p className="font-bold text-xs text-[#6B4EFF]">{t.priceTbd}</p>
-                        )}
-                      </div>
-
-                      {!available ? (
-                        <span className="text-xs font-bold text-red-500">{t.unavailable}</span>
-                      ) : isService || price <= 0 ? (
-                        <button
-                          onClick={() => setDetailModalItem(item)}
-                          className="px-3 py-1.5 rounded-xl bg-[#A88AED] hover:bg-[#9370e5] text-white text-xs font-bold transition"
-                        >
-                          {isService ? t.viewDetail : t.askPrice}
-                        </button>
-                      ) : !canOrderFood ? (
-                        <span className="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-500 text-xs font-bold">
-                          {t.closedBtn}
-                        </span>
-                      ) : isMartabak ? (
-                        <button
-                          onClick={() => openToppingModal(item)}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition"
-                        >
-                          {t.chooseTopping}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => addItemToCart(item)}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition"
-                        >
-                          {t.addToCart}
-                        </button>
-                      )}
-                    </div>
+            {/* 1. JASA TITIP KUCING */}
+            <div className="rounded-3xl bg-white border border-[#A88AED]/30 shadow-sm overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setSelectedJasa(selectedJasa === "KUCING" ? null : "KUCING")}
+                className="w-full p-4 flex items-center justify-between gap-3 text-start hover:bg-[#A88AED]/5 transition"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#A88AED]/15 flex items-center justify-center text-xl shrink-0">
+                    🐱
+                  </div>
+                  <div>
+                    <h2 className="font-extrabold text-sm text-[#231F20]">{t.jasaKucingTitle}</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">{t.jasaKucingDesc}</p>
                   </div>
                 </div>
-              );
-            })}
+                <span className="text-sm font-bold text-[#6B4EFF] shrink-0">
+                  {selectedJasa === "KUCING" ? "▲" : "▼"}
+                </span>
+              </button>
+
+              {selectedJasa === "KUCING" && (
+                <div className="px-4 pb-5 pt-3 border-t border-[#A88AED]/15 bg-[#FFFEEC]/60 space-y-3">
+                  {/* Panduan / SOP Titip Kucing */}
+                  {renderPanduanBars(kucingPanduan, "kucing")}
+
+                  {/* Galeri Titip Kucing (jika ada di Galeri_Media) */}
+                  {renderGalleryBars(kucingGalleries, "kucing")}
+
+                  {/* Price List Titip Kucing dari tab Menu */}
+                  <div className="space-y-2.5">
+                    <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
+                      {t.priceListTitle}
+                    </h3>
+                    {kucingItems.length > 0 ? (
+                      kucingItems.map((item) => {
+                        const price = parsePriceLE(item.Harga_LE);
+                        return (
+                          <div
+                            key={item.ID}
+                            className="bg-white rounded-2xl p-3.5 border border-[#A88AED]/20 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <h4 className="font-bold text-sm">{getItemName(item)}</h4>
+                                <p className="text-xs text-gray-600 mt-0.5">{getItemDesc(item)}</p>
+                              </div>
+                              <div className="text-end shrink-0">
+                                {price > 0 ? (
+                                  <>
+                                    <p className="font-extrabold text-sm text-[#231F20]">
+                                      {price.toLocaleString("id-ID")} LE
+                                    </p>
+                                    <p className="text-[10px] text-gray-500">
+                                      ≈ Rp {(price * kursIdr).toLocaleString("id-ID")}
+                                    </p>
+                                  </>
+                                ) : (
+                                  <span className="text-xs font-bold text-[#6B4EFF]">
+                                    {t.priceTbd}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            {item.Detail_SOP && (
+                              <p className="text-xs text-gray-700 bg-[#FFFEEC] rounded-xl p-2.5 whitespace-pre-line">
+                                {item.Detail_SOP}
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openWaDirect(`${t.jasaKucingTitle} - ${getItemName(item)}`)}
+                              className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs hover:brightness-95 transition"
+                            >
+                              💬 {t.bookNowWa}
+                            </button>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openWaDirect(t.jasaKucingTitle)}
+                        className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs"
+                      >
+                        💬 {t.bookNowWa}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 2. JASA FOTOGRAFI */}
+            <div className="rounded-3xl bg-white border border-[#A88AED]/30 shadow-sm overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setSelectedJasa(selectedJasa === "FOTOGRAFI" ? null : "FOTOGRAFI")}
+                className="w-full p-4 flex items-center justify-between gap-3 text-start hover:bg-[#A88AED]/5 transition"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-2xl bg-[#CBD83B]/40 flex items-center justify-center text-xl shrink-0">
+                    📸
+                  </div>
+                  <div>
+                    <h2 className="font-extrabold text-sm text-[#231F20]">{t.jasaFotoTitle}</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">{t.jasaFotoDesc}</p>
+                  </div>
+                </div>
+                <span className="text-sm font-bold text-[#6B4EFF] shrink-0">
+                  {selectedJasa === "FOTOGRAFI" ? "▲" : "▼"}
+                </span>
+              </button>
+
+              {selectedJasa === "FOTOGRAFI" && (
+                <div className="px-4 pb-5 pt-3 border-t border-[#A88AED]/15 bg-[#FFFEEC]/60 space-y-3">
+                  {/* SOP Lengkap dari tab Fotografi_SOP */}
+                  {fotoSopGrouped.length > 0 && (
+                    <div className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => toggleBar("foto_sop_lengkap")}
+                        className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#6B4EFF] hover:bg-[#A88AED]/5 transition"
+                      >
+                        <span>📋 {t.sopFotoTitle}</span>
+                        <span className="text-sm shrink-0">
+                          {openBars["foto_sop_lengkap"] ? "▲" : "▼"}
+                        </span>
+                      </button>
+                      {openBars["foto_sop_lengkap"] && (
+                        <div className="px-4 pb-4 pt-2 border-t border-[#A88AED]/15 space-y-3.5">
+                          {fotoSopGrouped.map(([sectionTitle, poinList]) => (
+                            <div key={sectionTitle} className="space-y-1.5">
+                              <h4 className="text-xs font-extrabold text-[#231F20]">
+                                {sectionTitle}
+                              </h4>
+                              <ul className="space-y-1.5 text-xs text-gray-700 ps-3 list-disc">
+                                {poinList.map((p) => (
+                                  <li key={p.ID} className="leading-relaxed">
+                                    <span className="font-bold">{p.Judul_Poin}:</span> {p.Isi_SOP}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Panduan tambahan dari Panduan_Kategori (JASA_FOTOGRAFI) */}
+                  {renderPanduanBars(fotoPanduan, "foto")}
+
+                  {/* Profil, Pengalaman & Tools dari Fotografi_Profil */}
+                  {(fotoProfilExp.length > 0 || fotoProfilTools.length > 0) && (
+                    <div className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => toggleBar("foto_profil")}
+                        className="w-full px-4 py-3 flex items-center justify-between gap-2 text-start text-xs font-bold text-[#231F20] hover:bg-[#A88AED]/5 transition"
+                      >
+                        <span>🎬 {t.profilFotoTitle}</span>
+                        <span className="text-sm shrink-0 text-[#6B4EFF]">
+                          {openBars["foto_profil"] ? "▲" : "▼"}
+                        </span>
+                      </button>
+                      {openBars["foto_profil"] && (
+                        <div className="px-4 pb-4 pt-2 border-t border-[#A88AED]/15 space-y-3 text-xs">
+                          {fotoProfilExp.length > 0 && (
+                            <div className="space-y-1.5">
+                              <p className="font-extrabold text-[#6B4EFF]">Pengalaman</p>
+                              <div className="space-y-1.5">
+                                {fotoProfilExp.map((exp) => (
+                                  <div
+                                    key={exp.ID}
+                                    className="bg-[#FFFEEC] rounded-xl p-2.5 flex items-center justify-between gap-2"
+                                  >
+                                    <div>
+                                      <p className="font-bold text-[#231F20]">{exp.Judul}</p>
+                                      {exp.Subjudul_Atau_Peran && (
+                                        <p className="text-[11px] text-gray-600">
+                                          {exp.Subjudul_Atau_Peran}
+                                        </p>
+                                      )}
+                                    </div>
+                                    {exp.Tahun_Atau_Keterangan && (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#A88AED]/15 text-[#6B4EFF] shrink-0">
+                                        {exp.Tahun_Atau_Keterangan}
+                                      </span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {fotoProfilTools.length > 0 && (
+                            <div className="space-y-1.5">
+                              <p className="font-extrabold text-[#6B4EFF]">Software & Tools</p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {fotoProfilTools.map((tl) => (
+                                  <span
+                                    key={tl.ID}
+                                    className="px-2.5 py-1 rounded-full bg-white border border-[#A88AED]/30 text-[11px] font-semibold text-[#231F20]"
+                                  >
+                                    {tl.Judul}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Portofolio Fotografi dari Galeri_Media */}
+                  {renderGalleryBars(fotoGalleries, "foto")}
+
+                  {/* Price List Paket Utama dari Fotografi_Paket */}
+                  {fotoPaketUtama.length > 0 ? (
+                    <div className="space-y-2.5 pt-1">
+                      <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
+                        {t.paketUtamaTitle}
+                      </h3>
+                      {fotoPaketUtama.map((pkt) => {
+                        const price = parsePriceLE(pkt.Harga_LE);
+                        const hasLabel = pkt.Label && pkt.Label !== "-";
+                        return (
+                          <div
+                            key={pkt.ID}
+                            className="bg-white rounded-2xl p-3.5 border border-[#A88AED]/20 space-y-2"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                                  {pkt.Kategori && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#A88AED]/15 text-[#6B4EFF]">
+                                      {pkt.Kategori}
+                                    </span>
+                                  )}
+                                  {pkt.Durasi_Satuan && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                                      ⏱ {pkt.Durasi_Satuan}
+                                    </span>
+                                  )}
+                                  {hasLabel && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CBD83B] text-[#231F20]">
+                                      ⭐ {pkt.Label}
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="font-bold text-sm text-[#231F20]">
+                                  {pkt.Nama_Paket}
+                                </h4>
+                              </div>
+                              <div className="text-end shrink-0">
+                                <p className="font-extrabold text-sm text-[#231F20]">
+                                  {price.toLocaleString("id-ID")} LE
+                                </p>
+                                <p className="text-[10px] text-gray-500">
+                                  ≈ Rp {(price * kursIdr).toLocaleString("id-ID")}
+                                </p>
+                              </div>
+                            </div>
+
+                            {pkt.Benefit_Rincian && (
+                              <ul className="text-xs text-gray-600 list-disc ps-4 space-y-0.5">
+                                {pkt.Benefit_Rincian.split(";").map((b, i) => (
+                                  <li key={i}>{b.trim()}</li>
+                                ))}
+                              </ul>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openWaDirect(
+                                  `Jasa Fotografi - Paket ${pkt.Nama_Paket} (${price} LE)`
+                                )
+                              }
+                              className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs hover:brightness-95 transition"
+                            >
+                              💬 {t.bookNowWa}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* Fallback jika Apps Script belum update tab Fotografi_Paket */
+                    <div className="space-y-2.5 pt-1">
+                      <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
+                        {t.priceListTitle}
+                      </h3>
+                      {fotoFallbackMenu.map((item) => (
+                        <div
+                          key={item.ID}
+                          className="bg-white rounded-2xl p-3.5 border border-[#A88AED]/20 space-y-2"
+                        >
+                          <h4 className="font-bold text-sm">{getItemName(item)}</h4>
+                          <p className="text-xs text-gray-600">{getItemDesc(item)}</p>
+                          <button
+                            type="button"
+                            onClick={() => openWaDirect(getItemName(item))}
+                            className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs"
+                          >
+                            💬 {t.bookNowWa}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Add-On Fotografi */}
+                  {fotoAddOns.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
+                        {t.addonTitle}
+                      </h3>
+                      <div className="bg-white rounded-2xl border border-[#A88AED]/20 divide-y divide-gray-100">
+                        {fotoAddOns.map((ao) => {
+                          const price = parsePriceLE(ao.Harga_LE);
+                          return (
+                            <div
+                              key={ao.ID}
+                              className="p-3 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div>
+                                <p className="font-bold text-[#231F20]">
+                                  {ao.Nama_Paket}{" "}
+                                  {ao.Durasi_Satuan && (
+                                    <span className="text-gray-500 font-normal">
+                                      ({ao.Durasi_Satuan})
+                                    </span>
+                                  )}
+                                </p>
+                                {ao.Benefit_Rincian && (
+                                  <p className="text-[11px] text-gray-500 mt-0.5">
+                                    {ao.Benefit_Rincian}
+                                  </p>
+                                )}
+                              </div>
+                              <p className="font-extrabold text-[#6B4EFF] shrink-0">
+                                +{price} LE
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
+        ) : (
+          /* =================== TAB MARTABAK, JAJANAN & CATERING =================== */
+          <>
+            {renderPanduanBars(activePanduan, activeTab)}
+            {renderGalleryBars(activeGalleries, activeTab)}
+
+            {loading ? (
+              <div className="text-center py-12 text-sm text-gray-500">{t.loading}</div>
+            ) : filteredMenu.length === 0 ? (
+              <div className="text-center py-12 text-sm text-gray-500">{t.emptyMenu}</div>
+            ) : (
+              <div className="space-y-3">
+                {filteredMenu.map((item) => {
+                  const available = String(item.Tersedia || "YA").toUpperCase() === "YA";
+                  const tipe = String(item.Tipe_Produk || "BIASA").toUpperCase();
+                  const price = parsePriceLE(item.Harga_LE);
+                  const isService = tipe === "JASA_WA" || activeTab === "CATERING";
+                  const isMartabak = tipe === "MARTABAK_PAKET" || activeTab === "MARTABAK";
+
+                  return (
+                    <div
+                      key={item.ID}
+                      className={`bg-white rounded-2xl p-4 shadow-sm border border-[#A88AED]/20 flex gap-3.5 ${
+                        !available ? "opacity-60" : ""
+                      }`}
+                    >
+                      {item.URL_Foto && (
+                        <img
+                          src={item.URL_Foto}
+                          alt={getItemName(item)}
+                          className="w-20 h-20 rounded-xl object-cover bg-[#FFFEEC] shrink-0"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).style.display = "none";
+                          }}
+                        />
+                      )}
+
+                      <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-1 flex-wrap">
+                            <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#A88AED]/15 text-[#6B4EFF]">
+                              {item.Kategori}
+                            </span>
+                            {isService && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#CBD83B]/40 text-[#231F20]">
+                                WhatsApp
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="font-bold text-sm leading-snug">{getItemName(item)}</h3>
+                          <p className="text-xs text-gray-600 mt-0.5 line-clamp-2">
+                            {getItemDesc(item)}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <div>
+                            {price > 0 ? (
+                              <>
+                                <p className="font-extrabold text-sm text-[#231F20]">
+                                  {price} LE
+                                </p>
+                                <p className="text-[10px] text-gray-500">
+                                  ≈ Rp {(price * kursIdr).toLocaleString("id-ID")}
+                                </p>
+                              </>
+                            ) : (
+                              <p className="font-bold text-xs text-[#6B4EFF]">{t.priceTbd}</p>
+                            )}
+                          </div>
+
+                          {!available ? (
+                            <span className="text-xs font-bold text-red-500">{t.unavailable}</span>
+                          ) : isService || price <= 0 ? (
+                            <button
+                              onClick={() => setDetailModalItem(item)}
+                              className="px-3 py-1.5 rounded-xl bg-[#A88AED] hover:bg-[#9370e5] text-white text-xs font-bold transition"
+                            >
+                              {isService ? t.viewDetail : t.askPrice}
+                            </button>
+                          ) : !canOrderFood ? (
+                            <span className="px-3 py-1.5 rounded-xl bg-gray-100 text-gray-500 text-xs font-bold">
+                              {t.closedBtn}
+                            </span>
+                          ) : isMartabak ? (
+                            <button
+                              onClick={() => openToppingModal(item)}
+                              className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition"
+                            >
+                              {t.chooseTopping}
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => addItemToCart(item)}
+                              className="px-3.5 py-1.5 rounded-xl bg-[#CBD83B] hover:brightness-95 text-[#231F20] text-xs font-bold transition"
+                            >
+                              {t.addToCart}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </main>
 
@@ -1118,7 +1655,9 @@ export default function YoufeePage() {
                 {t.close}
               </button>
               <button
-                onClick={() => handleBookServiceWA(detailModalItem)}
+                onClick={() =>
+                  openWaDirect(`${getItemName(detailModalItem)} (${detailModalItem.Kategori})`)
+                }
                 className="flex-1 py-3 rounded-2xl bg-[#CBD83B] text-[#231F20] font-extrabold text-sm"
               >
                 💬 {t.bookViaWa}
@@ -1142,7 +1681,6 @@ export default function YoufeePage() {
               </button>
             </div>
 
-            {/* Cart Items */}
             <div className="space-y-2">
               {cart.map((c) => (
                 <div
@@ -1179,7 +1717,6 @@ export default function YoufeePage() {
               ))}
             </div>
 
-            {/* Checkout Form */}
             <form onSubmit={handleCheckout} className="space-y-3 text-sm">
               <div>
                 <label className="block text-xs font-bold mb-1">{t.nameLabel}</label>
@@ -1276,7 +1813,6 @@ export default function YoufeePage() {
                 />
               </div>
 
-              {/* Totals */}
               <div className="bg-white rounded-2xl p-3.5 border border-[#A88AED]/20 space-y-1 text-xs">
                 <div className="flex justify-between">
                   <span>{t.subtotal}</span>

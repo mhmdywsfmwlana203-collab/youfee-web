@@ -53,6 +53,16 @@ interface CartItem {
 
 const SCRIPT_URL = process.env.NEXT_PUBLIC_SCRIPT_URL || "";
 
+// Daftar file screenshot testimoni di folder public/testimoni/
+// Jika nanti upload foto baru (misal 6.jpg, 7.jpg), tinggal tambahkan di sini.
+const TESTIMONI_IMAGES = [
+  "/testimoni/1.jpg",
+  "/testimoni/2.jpg",
+  "/testimoni/3.jpg",
+  "/testimoni/4.jpg",
+  "/testimoni/5.jpg"
+];
+
 const TEXT = {
   ID: {
     subtitle: "Aneka Jajanan, Catering & Jasa",
@@ -67,7 +77,9 @@ const TEXT = {
       CATERING: "Catering",
       JASA: "Jasa"
     },
-    martabakGuideBtn: "Panduan & Info Martabak (Penyimpanan, Pemanasan & Tausil)",
+    martabakGuideBtn: "Panduan & Info Martabak (Estimasi, Penyimpanan & Tausil)",
+    testimoniTitle: "Testimoni Pelanggan Martabak",
+    testimoniHint: "Geser untuk melihat • Ketuk gambar untuk memperbesar",
     joinGroup: "Gabung Grup WhatsApp Youfee",
     loading: "Memuat menu terbaru...",
     emptyMenu: "Belum ada item yang tersedia di kategori ini.",
@@ -108,6 +120,7 @@ const TEXT = {
     sendOrder: "Kirim Pesanan ke WhatsApp",
     sending: "Mengirim pesanan...",
     guidePoints: [
+      "Estimasi pembuatan martabak: dibuat fresh saat dipesan (made to order), estimasi sekitar 15–30 menit tergantung antrean pesanan.",
       "Simpan martabak di wadah tertutup rapat. Tahan 1 hari di suhu ruang atau 2–3 hari di kulkas.",
       "Untuk memanaskan kembali: gunakan teflon dengan api sangat kecil (tutup 2–3 menit tanpa minyak) atau microwave selama 20–30 detik.",
       "Paket 2–4 topping wajib memilih minimal 1 topping basah (Coklat atau Susu).",
@@ -127,7 +140,9 @@ const TEXT = {
       CATERING: "Catering",
       JASA: "Services"
     },
-    martabakGuideBtn: "Martabak Guide & Info (Storage, Reheating & Delivery)",
+    martabakGuideBtn: "Martabak Guide & Info (Prep Time, Storage & Delivery)",
+    testimoniTitle: "Customer Testimonials",
+    testimoniHint: "Swipe to browse • Tap image to zoom",
     joinGroup: "Join Youfee WhatsApp Group",
     loading: "Loading latest menu...",
     emptyMenu: "No items available in this category yet.",
@@ -168,6 +183,7 @@ const TEXT = {
     sendOrder: "Send Order via WhatsApp",
     sending: "Submitting order...",
     guidePoints: [
+      "Preparation time: freshly baked to order, estimated 15–30 minutes depending on the order queue.",
       "Store martabak in an airtight container. Keeps 1 day at room temperature or 2–3 days in the fridge.",
       "To reheat: warm on a covered pan over very low heat for 2–3 minutes (no oil), or microwave for 20–30 seconds.",
       "2–4 topping packages require at least 1 wet topping (Chocolate or Condensed Milk).",
@@ -187,7 +203,9 @@ const TEXT = {
       CATERING: "كاترينج",
       JASA: "خدمات"
     },
-    martabakGuideBtn: "إرشادات ومعلومات المرتبك (الحفظ، التسخين والتوصيل)",
+    martabakGuideBtn: "إرشادات ومعلومات المرتبك (وقت التحضير، الحفظ والتوصيل)",
+    testimoniTitle: "آراء عملاء المرتبك",
+    testimoniHint: "اسحب للمشاهدة • اضغط على الصورة للتكبير",
     joinGroup: "انضم إلى مجموعة واتساب يوفي",
     loading: "جاري تحميل القائمة...",
     emptyMenu: "لا توجد عناصر متاحة في هذا القسم حالياً.",
@@ -228,6 +246,7 @@ const TEXT = {
     sendOrder: "إرسال الطلب عبر واتساب",
     sending: "جاري إرسال الطلب...",
     guidePoints: [
+      "وقت تحضير المرتبك: يُخبز طازجاً عند الطلب، ويستغرق حوالي 15-30 دقيقة حسب ضغط الطلبات.",
       "يحفظ المرتبك في علبة محكمة الغلق لمدة يوم في حرارة الغرفة أو 2-3 أيام في الثلاجة.",
       "للتسخين: ضعه في مقلاة مغطاة على نار هادئة جداً لمدة 2-3 دقائق بدون زيت، أو في الميكروويف لمدة 20-30 ثانية.",
       "باقات 2-4 إضافات تتطلب اختيار إضافة رطبة واحدة على الأقل (شوكولاتة أو حليب).",
@@ -259,6 +278,10 @@ export default function YoufeePage() {
   const [toppings, setToppings] = useState<ToppingItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [logoError, setLogoError] = useState<boolean>(false);
+
+  // Testimoni state
+  const [failedTesti, setFailedTesti] = useState<Record<string, boolean>>({});
+  const [zoomImage, setZoomImage] = useState<string | null>(null);
 
   // Modals
   const [toppingModalItem, setToppingModalItem] = useState<MenuItem | null>(null);
@@ -308,6 +331,11 @@ export default function YoufeePage() {
   const waAdmin = String(settings.wa_admin || "6282124859504").replace(/[^0-9]/g, "");
 
   const canOrderFood = orderMode === "PO" ? isPoEnabled : isStoreOpen;
+
+  const visibleTestimonials = useMemo(
+    () => TESTIMONI_IMAGES.filter((src) => !failedTesti[src]),
+    [failedTesti]
+  );
 
   const getItemName = (item: MenuItem) => {
     if (lang === "EN" && item.Nama_EN) return item.Nama_EN;
@@ -621,7 +649,7 @@ export default function YoufeePage() {
           ))}
         </nav>
 
-        {/* PANDUAN & INFO KHUSUS MARTABAK (Hanya muncul di dalam tab Menu Martabak) */}
+        {/* PANDUAN & INFO KHUSUS MARTABAK */}
         {activeTab === "MARTABAK" && (
           <div className="bg-white rounded-2xl border border-[#A88AED]/30 overflow-hidden shadow-sm">
             <button
@@ -657,7 +685,8 @@ export default function YoufeePage() {
               const available = String(item.Tersedia || "YA").toUpperCase() === "YA";
               const tipe = String(item.Tipe_Produk || "BIASA").toUpperCase();
               const price = Number(item.Harga_LE) || 0;
-              const isService = tipe === "JASA_WA" || activeTab === "CATERING" || activeTab === "JASA";
+              const isService =
+                tipe === "JASA_WA" || activeTab === "CATERING" || activeTab === "JASA";
               const isMartabak = tipe === "MARTABAK_PAKET" || activeTab === "MARTABAK";
 
               return (
@@ -745,6 +774,38 @@ export default function YoufeePage() {
             })}
           </div>
         )}
+
+        {/* GALERI SCREENSHOT TESTIMONI (Khusus di dalam tab Menu Martabak) */}
+        {activeTab === "MARTABAK" && visibleTestimonials.length > 0 && (
+          <section className="pt-3 space-y-2.5">
+            <div>
+              <h2 className="font-extrabold text-sm text-[#231F20]">⭐ {t.testimoniTitle}</h2>
+              <p className="text-[11px] text-gray-500">{t.testimoniHint}</p>
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+              {visibleTestimonials.map((src) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setZoomImage(src)}
+                  className="snap-start shrink-0 w-44 h-64 rounded-2xl overflow-hidden border border-[#A88AED]/25 bg-white shadow-sm"
+                >
+                  <img
+                    src={src}
+                    alt="Testimoni Pelanggan Youfee"
+                    className="w-full h-full object-cover"
+                    onError={() =>
+                      setFailedTesti((prev) => ({
+                        ...prev,
+                        [src]: true
+                      }))
+                    }
+                  />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       {/* FLOATING CART BAR */}
@@ -767,6 +828,28 @@ export default function YoufeePage() {
               </p>
             </div>
           </button>
+        </div>
+      )}
+
+      {/* ZOOM TESTIMONI MODAL */}
+      {zoomImage && (
+        <div
+          onClick={() => setZoomImage(null)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+        >
+          <div className="relative max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => setZoomImage(null)}
+              className="absolute -top-10 end-0 text-white text-sm font-bold bg-white/20 px-3 py-1 rounded-full"
+            >
+              ✕ {t.close}
+            </button>
+            <img
+              src={zoomImage}
+              alt="Detail Testimoni"
+              className="w-full max-h-[82vh] object-contain rounded-2xl bg-black"
+            />
+          </div>
         </div>
       )}
 

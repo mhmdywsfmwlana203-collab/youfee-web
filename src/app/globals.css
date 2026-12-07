@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+:root {
+  --bg-main: #FFFEEC;
+  --accent-purple: #A88AED;
+  --accent-lime: #CBD83B;
+  --text-dark: #1E1B2E;
+}
+
+body {
+  background-color: #FFFEEC;
+  color: #1E1B2E;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}

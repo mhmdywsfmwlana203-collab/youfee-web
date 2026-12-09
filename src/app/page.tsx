@@ -75,6 +75,22 @@ interface FotografiPaketItem {
   Label?: string;
   Tersedia?: string;
   Catatan_Edit?: string;
+  Tipe_Kucing?: string;
+  Hari_Min?: string | number;
+  Hari_Maks?: string | number;
+}
+
+interface KucingInfoItem {
+  ID: string;
+  Kelompok: string;
+  Judul_ID?: string;
+  Isi_ID?: string;
+  Judul_EN?: string;
+  Isi_EN?: string;
+  Judul_AR?: string;
+  Isi_AR?: string;
+  Urutan?: string | number;
+  Aktif?: string;
 }
 
 interface FotografiSopItem {
@@ -203,6 +219,21 @@ const TEXT = {
     chosen: "Dipilih",
     orderTotal: "Total sementara",
     kucingPackagesTitle: "Paket Jasa Titip Kucing",
+    kucingTabs: { PAKET: "Tarif & Booking", FASILITAS: "Fasilitas", ADD_ON: "Layanan Tambahan", SYARAT: "Syarat Penitipan" },
+    kucingNormal: "Kucing normal",
+    kucingBirahi: "Kucing birahi aktif",
+    kucingDays: "Lama penitipan (hari)",
+    kucingCount: "Jumlah kucing",
+    kucingName: "Nama pemesan",
+    kucingDates: "Tanggal masuk dan keluar",
+    kucingLocation: "Area / alamat penjemputan (opsional)",
+    kucingNotes: "Catatan untuk admin (opsional)",
+    kucingAddons: "Tambahkan layanan (opsional)",
+    kucingSendOrder: "Lanjutkan booking via WhatsApp",
+    kucingTotal: "Estimasi total",
+    kucingRate: "Tarif per ekor / hari",
+    kucingRateMissing: "Tarif untuk pilihan ini belum diisi. Hubungi admin.",
+    kucingEstimatedNote: "Estimasi belum termasuk biaya transportasi aktual, belanja, atau biaya klinik jika berlaku.",
     kucingPackagesEmpty: "Paket akan tampil di sini setelah Anda mengisinya di tab Fotografi_Paket dengan Kategori KUCING.",
     priceListTitle: "Daftar Harga & Layanan",
     bookNowWa: "Booking / Tanya via WA",
@@ -289,6 +320,21 @@ const TEXT = {
     chosen: "Selected",
     orderTotal: "Estimated total",
     kucingPackagesTitle: "Cat Boarding Packages",
+    kucingTabs: { PAKET: "Rates & Booking", FASILITAS: "Facilities", ADD_ON: "Add-ons", SYARAT: "Boarding Terms" },
+    kucingNormal: "Normal cat",
+    kucingBirahi: "Cat in active heat",
+    kucingDays: "Boarding duration (days)",
+    kucingCount: "Number of cats",
+    kucingName: "Customer name",
+    kucingDates: "Check-in and check-out dates",
+    kucingLocation: "Pickup area / address (optional)",
+    kucingNotes: "Notes for admin (optional)",
+    kucingAddons: "Add services (optional)",
+    kucingSendOrder: "Continue booking via WhatsApp",
+    kucingTotal: "Estimated total",
+    kucingRate: "Rate per cat / day",
+    kucingRateMissing: "This rate has not been entered. Please contact the admin.",
+    kucingEstimatedNote: "Estimate excludes actual transport, shopping, or clinic fees where applicable.",
     kucingPackagesEmpty: "Packages will appear here after you fill them in the Fotografi_Paket tab with Category KUCING.",
     priceListTitle: "Price List & Services",
     bookNowWa: "Book / Inquire via WA",
@@ -375,6 +421,21 @@ const TEXT = {
     chosen: "تم الاختيار",
     orderTotal: "الإجمالي التقريبي",
     kucingPackagesTitle: "باقات إيواء القطط",
+    kucingTabs: { PAKET: "الأسعار والحجز", FASILITAS: "المرافق", ADD_ON: "خدمات إضافية", SYARAT: "شروط الإيواء" },
+    kucingNormal: "قطة عادية",
+    kucingBirahi: "قطة في فترة الشبق",
+    kucingDays: "مدة الإقامة (أيام)",
+    kucingCount: "عدد القطط",
+    kucingName: "اسم العميل",
+    kucingDates: "تاريخ الدخول والخروج",
+    kucingLocation: "منطقة / عنوان التوصيل (اختياري)",
+    kucingNotes: "ملاحظات للإدارة (اختياري)",
+    kucingAddons: "خدمات إضافية (اختياري)",
+    kucingSendOrder: "متابعة الحجز عبر واتساب",
+    kucingTotal: "الإجمالي التقريبي",
+    kucingRate: "السعر لكل قطة / يوم",
+    kucingRateMissing: "لم يتم إدخال سعر لهذا الاختيار. يرجى التواصل مع الإدارة.",
+    kucingEstimatedNote: "لا يشمل التقدير تكاليف النقل أو المشتريات أو العيادة عند الاقتضاء.",
     kucingPackagesEmpty: "ستظهر الباقات هنا بعد إدخالها في علامة التبويب Fotografi_Paket ضمن الفئة KUCING.",
     priceListTitle: "قائمة الأسعار والخدمات",
     bookNowWa: "حجز / استفسار عبر واتساب",
@@ -469,6 +530,15 @@ export default function YoufeePage() {
   const [fotoOrderDate, setFotoOrderDate] = useState("");
   const [fotoOrderLocation, setFotoOrderLocation] = useState("");
   const [fotoOrderNotes, setFotoOrderNotes] = useState("");
+  const [kucingPriceTab, setKucingPriceTab] = useState<"PAKET" | "FASILITAS" | "ADD_ON" | "SYARAT">("PAKET");
+  const [kucingType, setKucingType] = useState<"NORMAL" | "BIRAHI">("NORMAL");
+  const [kucingDays, setKucingDays] = useState(1);
+  const [kucingCount, setKucingCount] = useState(1);
+  const [kucingOrderName, setKucingOrderName] = useState("");
+  const [kucingOrderDates, setKucingOrderDates] = useState("");
+  const [kucingOrderLocation, setKucingOrderLocation] = useState("");
+  const [kucingOrderNotes, setKucingOrderNotes] = useState("");
+  const [selectedKucingAddOns, setSelectedKucingAddOns] = useState<Record<string, number>>({});
 
   const [settings, setSettings] = useState<Settings>({});
   const [menu, setMenu] = useState<MenuItem[]>([]);
@@ -478,6 +548,7 @@ export default function YoufeePage() {
   const [fotografiPaket, setFotografiPaket] = useState<FotografiPaketItem[]>([]);
   const [fotografiSop, setFotografiSop] = useState<FotografiSopItem[]>([]);
   const [fotografiProfil, setFotografiProfil] = useState<FotografiProfilItem[]>([]);
+  const [kucingInfo, setKucingInfo] = useState<KucingInfoItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [logoError, setLogoError] = useState<boolean>(false);
   const [showIntro, setShowIntro] = useState<boolean>(true);
@@ -546,6 +617,7 @@ export default function YoufeePage() {
         if (Array.isArray(data.fotografiProfil)) {
           setFotografiProfil(data.fotografiProfil);
         }
+        if (Array.isArray(data.kucingInfo)) setKucingInfo(data.kucingInfo);
       } catch (err) {
         console.error("Gagal memuat data Youfee:", err);
       } finally {
@@ -662,6 +734,22 @@ export default function YoufeePage() {
       ),
     [fotografiPaket]
   );
+
+  const kucingAddOns = useMemo(
+    () => fotografiPaket.filter((p) => String(p.Tipe || "").toUpperCase() === "ADD_ON" && getServicePackageGroup(p) === "KUCING" && String(p.Tersedia || "YA").toUpperCase() === "YA" && String(p.Nama_Paket || "").trim()),
+    [fotografiPaket]
+  );
+  const selectedKucingRate = kucingPackages.find((pkg) => {
+    const type = String(pkg.Tipe_Kucing || pkg.Nama_Paket || "").toUpperCase();
+    const minDays = Number(pkg.Hari_Min) || 0;
+    const maxDays = Number(pkg.Hari_Maks) || Infinity;
+    const matchType = kucingType === "NORMAL" ? type.includes("NORMAL") : type.includes("BIRAHI");
+    return matchType && kucingDays >= minDays && kucingDays <= maxDays;
+  }) || null;
+  const kucingBoardingTotal = selectedKucingRate ? parsePriceLE(selectedKucingRate.Harga_LE) * kucingDays * kucingCount : 0;
+  const kucingAddOnTotal = kucingAddOns.reduce((sum, addon) => sum + parsePriceLE(addon.Harga_LE) * (selectedKucingAddOns[addon.ID] || 0), 0);
+  const kucingOrderTotal = kucingBoardingTotal + kucingAddOnTotal;
+  const kucingInfoGroup = kucingInfo.filter((item) => String(item.Kelompok || "").toUpperCase() === kucingPriceTab && String(item.Aktif || "YA").toUpperCase() === "YA").sort((a, b) => (Number(a.Urutan) || 99) - (Number(b.Urutan) || 99));
 
   // Data khusus Jasa Fotografi
   const fotoPanduan = useMemo(() => {
@@ -867,6 +955,29 @@ export default function YoufeePage() {
         : `Halo Admin Youfee, saya ingin tanya/booking untuk: *${serviceLabel}*. Boleh minta info rincian & ketersediaan jadwalnya?`;
 
     window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const sendKucingOrder = () => {
+    if (!selectedKucingRate) return;
+    const selectedAddOns = kucingAddOns.filter((item) => (selectedKucingAddOns[item.ID] || 0) > 0);
+    const addOnLines = selectedAddOns.map((item) => `${item.Nama_Paket} x${selectedKucingAddOns[item.ID]}: ${parsePriceLE(item.Harga_LE) * selectedKucingAddOns[item.ID]} LE${item.Benefit_Rincian ? ` (${item.Benefit_Rincian})` : ""}`);
+    const typeLabel = kucingType === "NORMAL" ? t.kucingNormal : t.kucingBirahi;
+    const message = [
+      `*BOOKING ${t.jasaKucingTitle.toUpperCase()}*`,
+      `Nama: ${kucingOrderName.trim() || "-"}`,
+      `Jenis kucing: ${typeLabel}`,
+      `Jumlah: ${kucingCount} ekor • Durasi: ${kucingDays} hari`,
+      `Tarif: ${parsePriceLE(selectedKucingRate.Harga_LE)} LE/ekor/hari (${selectedKucingRate.Durasi_Satuan || ""})`,
+      `Subtotal penitipan: ${kucingBoardingTotal.toLocaleString("id-ID")} LE`,
+      kucingOrderDates.trim() ? `Tanggal masuk-keluar: ${kucingOrderDates.trim()}` : "",
+      kucingOrderLocation.trim() ? `Area/alamat: ${kucingOrderLocation.trim()}` : "",
+      addOnLines.length ? `Layanan tambahan:\n${addOnLines.join("\n")}` : "Layanan tambahan: -",
+      `*Estimasi total: ${kucingOrderTotal.toLocaleString("id-ID")} LE*`,
+      "Biaya aktual transportasi/belanja dan biaya klinik (jika ada) dikonfirmasi terpisah.",
+      kucingOrderNotes.trim() ? `Catatan: ${kucingOrderNotes.trim()}` : "",
+      "Mohon konfirmasi slot dan total akhir booking."
+    ].filter(Boolean).join("\n");
+    window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(message)}`, "_blank");
   };
 
   const setFotoAddOnQuantity = (id: string, quantity: number) => {
@@ -1294,108 +1405,70 @@ export default function YoufeePage() {
 
               {selectedJasa === "KUCING" && (
                 <div className="px-4 pb-5 pt-3 border-t border-[#A88AED]/15 bg-[#FFFEEC]/60 space-y-3">
-                  {/* Panduan / SOP Titip Kucing */}
-                  {renderPanduanBars(kucingPanduan, "kucing")}
-
-                  {/* Galeri Titip Kucing (jika ada di Galeri_Media) */}
                   {renderGalleryBars(kucingGalleries, "kucing")}
-
-                  <div className="space-y-2.5">
-                    <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
-                      {t.kucingPackagesTitle}
-                    </h3>
-                    {kucingPackages.length > 0 ? (
-                      kucingPackages.map((pkg) => {
-                        const price = parsePriceLE(pkg.Harga_LE);
-                        return (
-                          <div key={pkg.ID} className="bg-white rounded-2xl p-3.5 border border-[#A88AED]/20 space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <h4 className="font-bold text-sm">{pkg.Nama_Paket}</h4>
-                                {pkg.Durasi_Satuan && <p className="text-xs text-gray-500 mt-0.5">{pkg.Durasi_Satuan}</p>}
-                              </div>
-                              <span className="font-extrabold text-sm shrink-0">
-                                {price > 0 ? `${price.toLocaleString("id-ID")} LE` : t.priceTbd}
-                              </span>
-                            </div>
-                            {pkg.Benefit_Rincian && <p className="text-xs text-gray-600 whitespace-pre-line">{pkg.Benefit_Rincian}</p>}
-                            <button
-                              type="button"
-                              onClick={() => openWaDirect(`${t.jasaKucingTitle} - ${pkg.Nama_Paket}${price > 0 ? ` (${price} LE)` : ""}`)}
-                              className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs"
-                            >
-                              💬 {t.bookNowWa}
-                            </button>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <p className="rounded-xl border border-dashed border-[#A88AED]/40 bg-white/70 p-3 text-xs text-gray-600">
-                        {t.kucingPackagesEmpty}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Price List Titip Kucing dari tab Menu */}
-                  <div className="space-y-2.5">
-                    <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
-                      {t.priceListTitle}
-                    </h3>
-                    {kucingItems.length > 0 ? (
-                      kucingItems.map((item) => {
-                        const price = parsePriceLE(item.Harga_LE);
-                        return (
-                          <div
-                            key={item.ID}
-                            className="bg-white rounded-2xl p-3.5 border border-[#A88AED]/20 space-y-2"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <h4 className="font-bold text-sm">{getItemName(item)}</h4>
-                                <p className="text-xs text-gray-600 mt-0.5">{getItemDesc(item)}</p>
-                              </div>
-                              <div className="text-end shrink-0">
-                                {price > 0 ? (
-                                  <>
-                                    <p className="font-extrabold text-sm text-[#231F20]">
-                                      {price.toLocaleString("id-ID")} LE
-                                    </p>
-                                    <p className="text-[10px] text-gray-500">
-                                      ≈ Rp {(price * kursIdr).toLocaleString("id-ID")}
-                                    </p>
-                                  </>
-                                ) : (
-                                  <span className="text-xs font-bold text-[#6B4EFF]">
-                                    {t.priceTbd}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            {item.Detail_SOP && (
-                              <p className="text-xs text-gray-700 bg-[#FFFEEC] rounded-xl p-2.5 whitespace-pre-line">
-                                {item.Detail_SOP}
-                              </p>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => openWaDirect(`${t.jasaKucingTitle} - ${getItemName(item)}`)}
-                              className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs hover:brightness-95 transition"
-                            >
-                              💬 {t.bookNowWa}
-                            </button>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => openWaDirect(t.jasaKucingTitle)}
-                        className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs"
-                      >
-                        💬 {t.bookNowWa}
+                  <nav aria-label={t.kucingPackagesTitle} className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1.5 border border-[#A88AED]/20 shadow-sm">
+                    {(["PAKET", "FASILITAS", "ADD_ON", "SYARAT"] as const).map((tab) => (
+                      <button key={tab} type="button" aria-pressed={kucingPriceTab === tab} onClick={() => setKucingPriceTab(tab)} className={`py-2.5 px-2 rounded-xl text-[11px] font-bold transition ${kucingPriceTab === tab ? "bg-[#A88AED] text-white shadow-sm" : "text-gray-600 hover:bg-[#A88AED]/10"}`}>
+                        {t.kucingTabs[tab]}
                       </button>
-                    )}
-                  </div>
+                    ))}
+                  </nav>
+
+                  {kucingPriceTab === "PAKET" && (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-2">
+                        {(["NORMAL", "BIRAHI"] as const).map((type) => (
+                          <button key={type} type="button" aria-pressed={kucingType === type} onClick={() => setKucingType(type)} className={`rounded-xl border px-2 py-2.5 text-xs font-bold ${kucingType === type ? "border-[#6B4EFF] bg-[#A88AED] text-white" : "border-[#A88AED]/30 bg-white text-gray-700"}`}>{type === "NORMAL" ? t.kucingNormal : t.kucingBirahi}</button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="text-[11px] font-semibold text-gray-600">{t.kucingDays}
+                          <input type="number" min={1} max={30} value={kucingDays} onChange={(e) => setKucingDays(Math.max(1, Math.min(30, Number(e.target.value) || 1)))} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-[#231F20]" />
+                        </label>
+                        <label className="text-[11px] font-semibold text-gray-600">{t.kucingCount}
+                          <input type="number" min={1} value={kucingCount} onChange={(e) => setKucingCount(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-[#231F20]" />
+                        </label>
+                      </div>
+                      {kucingPackages.filter((pkg) => String(pkg.Tipe_Kucing || pkg.Nama_Paket || "").toUpperCase().includes(kucingType)).map((pkg) => (
+                        <div key={pkg.ID} className={`rounded-xl border p-3 bg-white ${selectedKucingRate?.ID === pkg.ID ? "border-[#6B4EFF] ring-1 ring-[#6B4EFF]/30" : "border-[#A88AED]/20"}`}>
+                          <div className="flex justify-between gap-2 text-xs"><span className="font-bold">{pkg.Nama_Paket} • {pkg.Durasi_Satuan}</span><span className="font-extrabold shrink-0">{parsePriceLE(pkg.Harga_LE).toLocaleString("id-ID")} LE</span></div>
+                          <p className="mt-1 text-[11px] text-gray-600">{pkg.Benefit_Rincian || t.kucingRate}</p>
+                        </div>
+                      ))}
+                      {!selectedKucingRate && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">{t.kucingRateMissing}</p>}
+                      <label className="block text-[11px] font-semibold text-gray-600">{t.kucingName}<input value={kucingOrderName} onChange={(e) => setKucingOrderName(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-[#231F20]" /></label>
+                      <label className="block text-[11px] font-semibold text-gray-600">{t.kucingDates}<input value={kucingOrderDates} onChange={(e) => setKucingOrderDates(e.target.value)} placeholder="DD/MM/YYYY – DD/MM/YYYY" className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-[#231F20]" /></label>
+                      <label className="block text-[11px] font-semibold text-gray-600">{t.kucingLocation}<input value={kucingOrderLocation} onChange={(e) => setKucingOrderLocation(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-[#231F20]" /></label>
+                      <label className="block text-[11px] font-semibold text-gray-600">{t.kucingNotes}<textarea value={kucingOrderNotes} onChange={(e) => setKucingOrderNotes(e.target.value)} rows={2} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-[#231F20]" /></label>
+                      {kucingPackages.length === 0 && <p className="text-xs text-gray-600">{t.kucingPackagesEmpty}</p>}
+                      <p className="rounded-xl bg-[#A88AED]/10 p-3 text-xs font-bold">{t.kucingTotal}: {kucingOrderTotal.toLocaleString("id-ID")} LE</p>
+                      <p className="text-[10px] text-gray-500">{t.kucingEstimatedNote}</p>
+                      <button type="button" disabled={!selectedKucingRate} onClick={sendKucingOrder} className="w-full rounded-xl bg-[#CBD83B] py-2.5 text-xs font-extrabold text-[#231F20] disabled:cursor-not-allowed disabled:opacity-50">💬 {t.kucingSendOrder}</button>
+                    </div>
+                  )}
+
+                  {kucingPriceTab === "ADD_ON" && (
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-extrabold text-[#6B4EFF]">{t.kucingAddons}</h3>
+                      {kucingAddOns.length ? kucingAddOns.map((addon) => (
+                        <div key={addon.ID} className="flex items-start justify-between gap-3 rounded-xl border border-[#A88AED]/20 bg-white p-3">
+                          <div className="min-w-0"><p className="text-xs font-bold">{addon.Nama_Paket}</p><p className="mt-0.5 text-[11px] text-gray-600 whitespace-pre-line">{addon.Benefit_Rincian}</p><p className="mt-1 text-[11px] font-extrabold">{parsePriceLE(addon.Harga_LE).toLocaleString("id-ID")} LE • {addon.Durasi_Satuan}</p></div>
+                          <input aria-label={addon.Nama_Paket} type="number" min={0} value={selectedKucingAddOns[addon.ID] || 0} onChange={(e) => setSelectedKucingAddOns((prev) => ({ ...prev, [addon.ID]: Math.max(0, Number(e.target.value) || 0) }))} className="w-16 rounded-lg border border-gray-200 px-2 py-1.5 text-center text-xs" />
+                        </div>
+                      )) : <p className="rounded-xl bg-white p-3 text-xs text-gray-600">{t.kucingPackagesEmpty}</p>}
+                      <p className="text-xs font-bold">{t.kucingTotal}: {kucingOrderTotal.toLocaleString("id-ID")} LE</p>
+                    </div>
+                  )}
+
+                  {(kucingPriceTab === "FASILITAS" || kucingPriceTab === "SYARAT") && (
+                    <div className="space-y-2">
+                      {kucingInfoGroup.length ? kucingInfoGroup.map((info) => {
+                        const title = lang === "EN" ? info.Judul_EN : lang === "AR" ? info.Judul_AR : info.Judul_ID;
+                        const content = lang === "EN" ? info.Isi_EN : lang === "AR" ? info.Isi_AR : info.Isi_ID;
+                        return <article key={info.ID} className="rounded-xl border border-[#A88AED]/20 bg-white p-3"><h3 className="text-xs font-extrabold text-[#6B4EFF]">{title || ""}</h3><p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-gray-700">{content || ""}</p></article>;
+                      }) : <p className="rounded-xl border border-dashed border-[#A88AED]/40 bg-white p-3 text-xs text-gray-600">{loading ? t.loading : "Konten akan tampil setelah diisi di tab Kucing_Info pada spreadsheet."}</p>}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 
 type Lang = "ID" | "EN" | "AR";
 type OrderMode = "REGULER" | "PO";
-type MainTab = "MARTABAK" | "JAJANAN" | "CATERING" | "JASA";
+type MainTab = "JAJANAN" | "CATERING" | "JASA";
+type SnackTab = "MARTABAK" | "JAJANAN_PO";
 type JasaSubKey = "KUCING" | "FOTOGRAFI";
 
 interface Settings {
@@ -169,11 +170,16 @@ const TEXT = {
     reguler: "Pesan Sekarang (Reguler)",
     po: "Pre-Order (PO)",
     tabs: {
-      MARTABAK: "Menu Martabak",
-      JAJANAN: "Jajanan",
+      JAJANAN: "Aneka Jajanan",
       CATERING: "Catering",
       JASA: "Jasa"
     },
+    tabHints: {
+      JAJANAN: "Martabak & jajanan PO",
+      CATERING: "Sop & menu harian",
+      JASA: "Fotografi & titip kucing"
+    },
+    snackTabs: { MARTABAK: "Menu Martabak", JAJANAN_PO: "Jajanan PO" },
     jasaPrompt: "Pilih layanan jasa di bawah ini untuk melihat SOP, Price List & detail lainnya:",
     jasaKucingTitle: "Jasa Titip Kucing",
     jasaKucingDesc: "Penitipan kucing aman & terawat di area Nasr City • Klik untuk lihat SOP & harga",
@@ -237,11 +243,16 @@ const TEXT = {
     reguler: "Order Now (Regular)",
     po: "Pre-Order (PO)",
     tabs: {
-      MARTABAK: "Martabak Menu",
       JAJANAN: "Snacks",
       CATERING: "Catering",
       JASA: "Services"
     },
+    tabHints: {
+      JAJANAN: "Martabak & pre-order snacks",
+      CATERING: "Soups & daily meals",
+      JASA: "Photography & cat boarding"
+    },
+    snackTabs: { MARTABAK: "Martabak Menu", JAJANAN_PO: "Snacks (Pre-Order)" },
     jasaPrompt: "Tap a service below to view SOP, Price List, and details:",
     jasaKucingTitle: "Cat Boarding Service",
     jasaKucingDesc: "Safe & caring cat boarding in Nasr City • Tap for SOP & rates",
@@ -305,11 +316,16 @@ const TEXT = {
     reguler: "اطلب الآن (عادي)",
     po: "طلب مسبق (PO)",
     tabs: {
-      MARTABAK: "قائمة المرتبك",
       JAJANAN: "وجبات خفيفة",
       CATERING: "كاترينج",
       JASA: "خدمات"
     },
+    tabHints: {
+      JAJANAN: "مرتَبَك ووجبات حسب الطلب",
+      CATERING: "حساء ووجبات يومية",
+      JASA: "التصوير وإيواء القطط"
+    },
+    snackTabs: { MARTABAK: "قائمة المرتبك", JAJANAN_PO: "وجبات حسب الطلب" },
     jasaPrompt: "اضغط على الخدمة أدناه لعرض الشروط وقائمة الأسعار:",
     jasaKucingTitle: "فندقة ورعاية القطط",
     jasaKucingDesc: "إيواء ورعاية آمنة للقطط في مدينة نصر • اضغط للتفاصيل والأسعار",
@@ -378,7 +394,7 @@ function getItemGroup(item: MenuItem): MainTab {
   const cat = String(item.Kategori || "").toLowerCase();
   const tipe = String(item.Tipe_Produk || "").toUpperCase();
 
-  if (cat.includes("martabak") || tipe === "MARTABAK_PAKET") return "MARTABAK";
+  if (cat.includes("martabak") || tipe === "MARTABAK_PAKET") return "JAJANAN";
   if (cat.includes("catering")) return "CATERING";
   if (cat.includes("jasa") || cat.includes("kucing") || cat.includes("foto") || tipe === "JASA_WA") {
     return "JASA";
@@ -386,10 +402,17 @@ function getItemGroup(item: MenuItem): MainTab {
   return "JAJANAN";
 }
 
+function getSnackGroup(item: MenuItem): SnackTab {
+  const cat = String(item.Kategori || "").toLowerCase();
+  const tipe = String(item.Tipe_Produk || "").toUpperCase();
+  return cat.includes("martabak") || tipe === "MARTABAK_PAKET" ? "MARTABAK" : "JAJANAN_PO";
+}
+
 export default function YoufeePage() {
   const [lang, setLang] = useState<Lang>("ID");
   const [orderMode, setOrderMode] = useState<OrderMode>("REGULER");
-  const [activeTab, setActiveTab] = useState<MainTab>("MARTABAK");
+  const [activeTab, setActiveTab] = useState<MainTab>("JAJANAN");
+  const [activeSnackTab, setActiveSnackTab] = useState<SnackTab>("MARTABAK");
   const [selectedJasa, setSelectedJasa] = useState<JasaSubKey | null>(null);
 
   const [settings, setSettings] = useState<Settings>({});
@@ -402,6 +425,8 @@ export default function YoufeePage() {
   const [fotografiProfil, setFotografiProfil] = useState<FotografiProfilItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [logoError, setLogoError] = useState<boolean>(false);
+  const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [introClosing, setIntroClosing] = useState<boolean>(false);
 
   // Accordion & Galeri states
   const [openBars, setOpenBars] = useState<Record<string, boolean>>({});
@@ -428,6 +453,15 @@ export default function YoufeePage() {
 
   const t = TEXT[lang];
   const isRtl = lang === "AR";
+
+  useEffect(() => {
+    const closeTimer = window.setTimeout(() => setIntroClosing(true), 1300);
+    const hideTimer = window.setTimeout(() => setShowIntro(false), 1850);
+    return () => {
+      window.clearTimeout(closeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
 
   useEffect(() => {
     async function fetchData() {
@@ -508,13 +542,31 @@ export default function YoufeePage() {
   };
 
   const activePanduan = useMemo(
-    () => (activeTab === "JASA" ? [] : getPanduanFor([activeTab])),
-    [panduanList, activeTab]
+    () =>
+      activeTab === "JASA"
+        ? []
+        : getPanduanFor(
+            activeTab === "JAJANAN"
+              ? activeSnackTab === "MARTABAK"
+                ? ["MARTABAK"]
+                : ["JAJANAN"]
+              : [activeTab]
+          ),
+    [panduanList, activeTab, activeSnackTab]
   );
 
   const activeGalleries = useMemo(
-    () => (activeTab === "JASA" ? [] : getGalleriesFor([activeTab])),
-    [galeriList, activeTab]
+    () =>
+      activeTab === "JASA"
+        ? []
+        : getGalleriesFor(
+            activeTab === "JAJANAN"
+              ? activeSnackTab === "MARTABAK"
+                ? ["MARTABAK"]
+                : ["JAJANAN"]
+              : [activeTab]
+          ),
+    [galeriList, activeTab, activeSnackTab]
   );
 
   // Data khusus Jasa Titip Kucing
@@ -625,8 +677,12 @@ export default function YoufeePage() {
   );
 
   const filteredMenu = useMemo(() => {
-    return menu.filter((item) => getItemGroup(item) === activeTab);
-  }, [menu, activeTab]);
+    return menu.filter(
+      (item) =>
+        getItemGroup(item) === activeTab &&
+        (activeTab !== "JAJANAN" || getSnackGroup(item) === activeSnackTab)
+    );
+  }, [menu, activeTab, activeSnackTab]);
 
   const availableToppings = useMemo(
     () => toppings.filter((top) => String(top.Tersedia || "YA").toUpperCase() === "YA"),
@@ -908,6 +964,34 @@ export default function YoufeePage() {
       dir={isRtl ? "rtl" : "ltr"}
       className="min-h-screen bg-[#FFFEEC] text-[#231F20] pb-28 font-sans"
     >
+      {showIntro && (
+        <div
+          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-[#FFFEEC] transition-opacity duration-500 ${
+            introClosing ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
+          aria-label="Youfee"
+        >
+          <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-[#A88AED] bg-white shadow-xl animate-pulse">
+            {!logoError ? (
+              <img
+                src="/image/logo.jpg"
+                alt="Logo Youfee"
+                className="w-full h-full object-cover"
+                onError={() => setLogoError(true)}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-3xl font-extrabold text-[#A88AED]">
+                YF
+              </div>
+            )}
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-extrabold tracking-wide">Youfee</p>
+            <p className="text-sm text-[#6B4EFF]">{t.subtitle}</p>
+          </div>
+        </div>
+      )}
+
       {/* HEADER */}
       <header className="sticky top-0 z-30 bg-[#FFFEEC]/95 backdrop-blur border-b border-[#A88AED]/20 px-4 py-3">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
@@ -1013,25 +1097,59 @@ export default function YoufeePage() {
           </section>
         )}
 
-        {/* 4 MAIN CATEGORY TABS */}
-        <nav className="flex border-b border-[#A88AED]/25 gap-5 overflow-x-auto no-scrollbar">
-          {(["MARTABAK", "JAJANAN", "CATERING", "JASA"] as MainTab[]).map((tabKey) => (
+        {/* MAIN CATEGORY CARDS */}
+        <nav aria-label="Kategori utama" className="grid grid-cols-3 gap-2">
+          {(["JAJANAN", "CATERING", "JASA"] as MainTab[]).map((tabKey) => (
             <button
               key={tabKey}
+              type="button"
+              aria-pressed={activeTab === tabKey}
               onClick={() => {
                 setActiveTab(tabKey);
                 if (tabKey !== "JASA") setSelectedJasa(null);
               }}
-              className={`pb-2.5 text-sm font-bold border-b-2 whitespace-nowrap transition ${
+              className={`group min-h-[104px] rounded-2xl border-2 px-2 py-3 flex flex-col items-center justify-center gap-1 text-center transition-all duration-200 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6B4EFF] focus-visible:ring-offset-2 ${
                 activeTab === tabKey
-                  ? "border-[#6B4EFF] text-[#6B4EFF]"
-                  : "border-transparent text-gray-500 hover:text-[#231F20]"
+                  ? "border-[#6B4EFF] bg-[#A88AED] text-white shadow-lg shadow-[#A88AED]/25 -translate-y-0.5"
+                  : "border-[#A88AED]/25 bg-white text-[#231F20] shadow-sm hover:-translate-y-0.5 hover:border-[#A88AED] hover:bg-[#A88AED]/5 hover:shadow-md"
               }`}
             >
-              {t.tabs[tabKey]}
+              <span aria-hidden="true" className="text-2xl leading-none">
+                {tabKey === "JAJANAN" ? "🥞" : tabKey === "CATERING" ? "🍲" : "📸🐱"}
+              </span>
+              <span className="text-xs sm:text-sm font-extrabold leading-tight">
+                {t.tabs[tabKey]}
+              </span>
+              <span className={`text-[9px] sm:text-[10px] leading-tight ${
+                activeTab === tabKey ? "text-white/90" : "text-gray-500"
+              }`}>
+                {t.tabHints[tabKey]}
+              </span>
             </button>
           ))}
         </nav>
+
+        {activeTab === "JAJANAN" && (
+          <nav
+            aria-label={t.tabs.JAJANAN}
+            className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1.5 border border-[#A88AED]/20 shadow-sm"
+          >
+            {(["MARTABAK", "JAJANAN_PO"] as SnackTab[]).map((tabKey) => (
+              <button
+                key={tabKey}
+                type="button"
+                onClick={() => setActiveSnackTab(tabKey)}
+                className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${
+                  activeSnackTab === tabKey
+                    ? "bg-[#A88AED] text-white shadow-sm"
+                    : "text-gray-600 hover:bg-[#A88AED]/10"
+                }`}
+              >
+                {t.snackTabs[tabKey]}
+              </button>
+            ))}
+          </nav>
+        )}
 
         {/* =================== KHUSUS TAB JASA (BERTINGKAT: TITIP KUCING & FOTOGRAFI) =================== */}
         {activeTab === "JASA" ? (
@@ -1411,7 +1529,7 @@ export default function YoufeePage() {
                   const tipe = String(item.Tipe_Produk || "BIASA").toUpperCase();
                   const price = parsePriceLE(item.Harga_LE);
                   const isService = tipe === "JASA_WA" || activeTab === "CATERING";
-                  const isMartabak = tipe === "MARTABAK_PAKET" || activeTab === "MARTABAK";
+                  const isMartabak = tipe === "MARTABAK_PAKET" || getSnackGroup(item) === "MARTABAK";
 
                   return (
                     <div

@@ -67,12 +67,14 @@ interface FotografiPaketItem {
   ID: string;
   Tipe: string; // PAKET | ADD_ON
   Kategori?: string;
+  Kelompok_Jasa?: string; // FOTOGRAFI | KUCING
   Nama_Paket: string;
   Durasi_Satuan?: string;
   Benefit_Rincian?: string;
   Harga_LE: number | string;
   Label?: string;
   Tersedia?: string;
+  Catatan_Edit?: string;
 }
 
 interface FotografiSopItem {
@@ -189,6 +191,19 @@ const TEXT = {
     profilFotoTitle: "Pengalaman & Tools Fotografer",
     paketUtamaTitle: "Daftar Paket Fotografi",
     addonTitle: "Add-On / Tambahan",
+    packagesTab: "Paket",
+    addonsTab: "Tambahan",
+    selectPackage: "Pilih paket",
+    photoOrderTitle: "Pesanan Fotografi",
+    photoName: "Nama pemesan",
+    photoDate: "Tanggal / jam sesi",
+    photoLocation: "Lokasi sesi",
+    photoNotes: "Catatan tambahan",
+    sendPhotoOrder: "Lanjutkan pesanan via WhatsApp",
+    chosen: "Dipilih",
+    orderTotal: "Total sementara",
+    kucingPackagesTitle: "Paket Jasa Titip Kucing",
+    kucingPackagesEmpty: "Paket akan tampil di sini setelah Anda mengisinya di tab Fotografi_Paket dengan Kategori KUCING.",
     priceListTitle: "Daftar Harga & Layanan",
     bookNowWa: "Booking / Tanya via WA",
     joinGroup: "Gabung Grup WhatsApp Youfee",
@@ -262,6 +277,19 @@ const TEXT = {
     profilFotoTitle: "Experience & Tools",
     paketUtamaTitle: "Photography Packages",
     addonTitle: "Add-Ons",
+    packagesTab: "Packages",
+    addonsTab: "Add-ons",
+    selectPackage: "Choose package",
+    photoOrderTitle: "Photography Order",
+    photoName: "Customer name",
+    photoDate: "Session date / time",
+    photoLocation: "Session location",
+    photoNotes: "Additional notes",
+    sendPhotoOrder: "Continue order via WhatsApp",
+    chosen: "Selected",
+    orderTotal: "Estimated total",
+    kucingPackagesTitle: "Cat Boarding Packages",
+    kucingPackagesEmpty: "Packages will appear here after you fill them in the Fotografi_Paket tab with Category KUCING.",
     priceListTitle: "Price List & Services",
     bookNowWa: "Book / Inquire via WA",
     joinGroup: "Join Youfee WhatsApp Group",
@@ -335,6 +363,19 @@ const TEXT = {
     profilFotoTitle: "الخبرات والأدوات",
     paketUtamaTitle: "باقات التصوير",
     addonTitle: "إضافات اختيارية",
+    packagesTab: "الباقات",
+    addonsTab: "إضافات",
+    selectPackage: "اختر باقة",
+    photoOrderTitle: "طلب تصوير",
+    photoName: "اسم العميل",
+    photoDate: "تاريخ / وقت الجلسة",
+    photoLocation: "موقع الجلسة",
+    photoNotes: "ملاحظات إضافية",
+    sendPhotoOrder: "متابعة الطلب عبر واتساب",
+    chosen: "تم الاختيار",
+    orderTotal: "الإجمالي التقريبي",
+    kucingPackagesTitle: "باقات إيواء القطط",
+    kucingPackagesEmpty: "ستظهر الباقات هنا بعد إدخالها في علامة التبويب Fotografi_Paket ضمن الفئة KUCING.",
     priceListTitle: "قائمة الأسعار والخدمات",
     bookNowWa: "حجز / استفسار عبر واتساب",
     joinGroup: "انضم إلى مجموعة واتساب يوفي",
@@ -408,12 +449,26 @@ function getSnackGroup(item: MenuItem): SnackTab {
   return cat.includes("martabak") || tipe === "MARTABAK_PAKET" ? "MARTABAK" : "JAJANAN_PO";
 }
 
+function getServicePackageGroup(item: FotografiPaketItem): "FOTOGRAFI" | "KUCING" {
+  const group = String(item.Kelompok_Jasa || "").trim().toUpperCase();
+  if (group === "KUCING") return "KUCING";
+  if (group === "FOTOGRAFI") return "FOTOGRAFI";
+  return String(item.Kategori || "").toUpperCase().includes("KUCING") ? "KUCING" : "FOTOGRAFI";
+}
+
 export default function YoufeePage() {
   const [lang, setLang] = useState<Lang>("ID");
   const [orderMode, setOrderMode] = useState<OrderMode>("REGULER");
   const [activeTab, setActiveTab] = useState<MainTab>("JAJANAN");
   const [activeSnackTab, setActiveSnackTab] = useState<SnackTab>("MARTABAK");
   const [selectedJasa, setSelectedJasa] = useState<JasaSubKey | null>(null);
+  const [fotoPriceTab, setFotoPriceTab] = useState<"PAKET" | "ADD_ON">("PAKET");
+  const [selectedFotoPackageId, setSelectedFotoPackageId] = useState("");
+  const [selectedFotoAddOns, setSelectedFotoAddOns] = useState<Record<string, number>>({});
+  const [fotoOrderName, setFotoOrderName] = useState("");
+  const [fotoOrderDate, setFotoOrderDate] = useState("");
+  const [fotoOrderLocation, setFotoOrderLocation] = useState("");
+  const [fotoOrderNotes, setFotoOrderNotes] = useState("");
 
   const [settings, setSettings] = useState<Settings>({});
   const [menu, setMenu] = useState<MenuItem[]>([]);
@@ -596,6 +651,18 @@ export default function YoufeePage() {
     [menu]
   );
 
+  const kucingPackages = useMemo(
+    () =>
+      fotografiPaket.filter(
+        (p) =>
+          String(p.Tipe || "").toUpperCase() === "PAKET" &&
+          getServicePackageGroup(p) === "KUCING" &&
+          String(p.Tersedia || "YA").toUpperCase() === "YA" &&
+          String(p.Nama_Paket || "").trim()
+      ),
+    [fotografiPaket]
+  );
+
   // Data khusus Jasa Fotografi
   const fotoPanduan = useMemo(() => {
     const byKey = getPanduanFor(["JASA_FOTOGRAFI", "FOTOGRAFI"]);
@@ -631,7 +698,9 @@ export default function YoufeePage() {
       fotografiPaket.filter(
         (p) =>
           String(p.Tipe || "").toUpperCase() === "PAKET" &&
-          String(p.Tersedia || "YA").toUpperCase() === "YA"
+          String(p.Tersedia || "YA").toUpperCase() === "YA" &&
+          getServicePackageGroup(p) === "FOTOGRAFI" &&
+          String(p.Nama_Paket || "").trim()
       ),
     [fotografiPaket]
   );
@@ -641,10 +710,20 @@ export default function YoufeePage() {
       fotografiPaket.filter(
         (p) =>
           String(p.Tipe || "").toUpperCase() === "ADD_ON" &&
-          String(p.Tersedia || "YA").toUpperCase() === "YA"
+          String(p.Tersedia || "YA").toUpperCase() === "YA" &&
+          getServicePackageGroup(p) === "FOTOGRAFI" &&
+          String(p.Nama_Paket || "").trim()
       ),
     [fotografiPaket]
   );
+
+  const selectedFotoPackage = fotoPaketUtama.find((p) => p.ID === selectedFotoPackageId) || null;
+  const fotoOrderTotal =
+    (selectedFotoPackage ? parsePriceLE(selectedFotoPackage.Harga_LE) : 0) +
+    fotoAddOns.reduce(
+      (sum, addon) => sum + parsePriceLE(addon.Harga_LE) * (selectedFotoAddOns[addon.ID] || 0),
+      0
+    );
 
   const fotoProfilExp = useMemo(
     () =>
@@ -788,6 +867,42 @@ export default function YoufeePage() {
         : `Halo Admin Youfee, saya ingin tanya/booking untuk: *${serviceLabel}*. Boleh minta info rincian & ketersediaan jadwalnya?`;
 
     window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const setFotoAddOnQuantity = (id: string, quantity: number) => {
+    setSelectedFotoAddOns((current) => {
+      const next = { ...current };
+      if (quantity <= 0) delete next[id];
+      else next[id] = Math.min(quantity, 99);
+      return next;
+    });
+  };
+
+  const sendFotoOrderToWhatsapp = () => {
+    if (!selectedFotoPackage) return;
+    const packagePrice = parsePriceLE(selectedFotoPackage.Harga_LE);
+    const addonLines = fotoAddOns
+      .filter((addon) => (selectedFotoAddOns[addon.ID] || 0) > 0)
+      .map((addon) => {
+        const quantity = selectedFotoAddOns[addon.ID];
+        const lineTotal = parsePriceLE(addon.Harga_LE) * quantity;
+        return `• ${addon.Nama_Paket} x${quantity} — ${lineTotal.toLocaleString("id-ID")} LE`;
+      });
+    const message = [
+      "*BOOKING JASA FOTOGRAFI YOUFEE*",
+      `Paket: ${selectedFotoPackage.Nama_Paket} — ${packagePrice.toLocaleString("id-ID")} LE`,
+      selectedFotoPackage.Durasi_Satuan ? `Durasi: ${selectedFotoPackage.Durasi_Satuan}` : "",
+      ...addonLines,
+      `Total sementara: ${fotoOrderTotal.toLocaleString("id-ID")} LE`,
+      fotoOrderName.trim() ? `Nama: ${fotoOrderName.trim()}` : "",
+      fotoOrderDate.trim() ? `Tanggal/jam: ${fotoOrderDate.trim()}` : "",
+      fotoOrderLocation.trim() ? `Lokasi: ${fotoOrderLocation.trim()}` : "",
+      fotoOrderNotes.trim() ? `Catatan: ${fotoOrderNotes.trim()}` : "",
+      "Mohon konfirmasi ketersediaan jadwal dan detail pembayaran."
+    ]
+      .filter(Boolean)
+      .join("\n");
+    window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(message)}`, "_blank");
   };
 
   const handleCheckout = async (e: React.FormEvent) => {
@@ -1185,6 +1300,42 @@ export default function YoufeePage() {
                   {/* Galeri Titip Kucing (jika ada di Galeri_Media) */}
                   {renderGalleryBars(kucingGalleries, "kucing")}
 
+                  <div className="space-y-2.5">
+                    <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
+                      {t.kucingPackagesTitle}
+                    </h3>
+                    {kucingPackages.length > 0 ? (
+                      kucingPackages.map((pkg) => {
+                        const price = parsePriceLE(pkg.Harga_LE);
+                        return (
+                          <div key={pkg.ID} className="bg-white rounded-2xl p-3.5 border border-[#A88AED]/20 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <h4 className="font-bold text-sm">{pkg.Nama_Paket}</h4>
+                                {pkg.Durasi_Satuan && <p className="text-xs text-gray-500 mt-0.5">{pkg.Durasi_Satuan}</p>}
+                              </div>
+                              <span className="font-extrabold text-sm shrink-0">
+                                {price > 0 ? `${price.toLocaleString("id-ID")} LE` : t.priceTbd}
+                              </span>
+                            </div>
+                            {pkg.Benefit_Rincian && <p className="text-xs text-gray-600 whitespace-pre-line">{pkg.Benefit_Rincian}</p>}
+                            <button
+                              type="button"
+                              onClick={() => openWaDirect(`${t.jasaKucingTitle} - ${pkg.Nama_Paket}${price > 0 ? ` (${price} LE)` : ""}`)}
+                              className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs"
+                            >
+                              💬 {t.bookNowWa}
+                            </button>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <p className="rounded-xl border border-dashed border-[#A88AED]/40 bg-white/70 p-3 text-xs text-gray-600">
+                        {t.kucingPackagesEmpty}
+                      </p>
+                    )}
+                  </div>
+
                   {/* Price List Titip Kucing dari tab Menu */}
                   <div className="space-y-2.5">
                     <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
@@ -1375,8 +1526,22 @@ export default function YoufeePage() {
                   {/* Portofolio Fotografi dari Galeri_Media */}
                   {renderGalleryBars(fotoGalleries, "foto")}
 
+                  <nav aria-label={t.priceListTitle} className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1.5 border border-[#A88AED]/20 shadow-sm">
+                    {(["PAKET", "ADD_ON"] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        aria-pressed={fotoPriceTab === tab}
+                        onClick={() => setFotoPriceTab(tab)}
+                        className={`py-2.5 px-3 rounded-xl text-xs font-bold transition ${fotoPriceTab === tab ? "bg-[#A88AED] text-white shadow-sm" : "text-gray-600 hover:bg-[#A88AED]/10"}`}
+                      >
+                        {tab === "PAKET" ? t.packagesTab : t.addonsTab}
+                      </button>
+                    ))}
+                  </nav>
+
                   {/* Price List Paket Utama dari Fotografi_Paket */}
-                  {fotoPaketUtama.length > 0 ? (
+                  {fotoPriceTab === "PAKET" && (fotoPaketUtama.length > 0 ? (
                     <div className="space-y-2.5 pt-1">
                       <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
                         {t.paketUtamaTitle}
@@ -1432,14 +1597,11 @@ export default function YoufeePage() {
 
                             <button
                               type="button"
-                              onClick={() =>
-                                openWaDirect(
-                                  `Jasa Fotografi - Paket ${pkt.Nama_Paket} (${price} LE)`
-                                )
-                              }
-                              className="w-full py-2.5 rounded-xl bg-[#CBD83B] text-[#231F20] font-extrabold text-xs hover:brightness-95 transition"
+                              aria-pressed={selectedFotoPackageId === pkt.ID}
+                              onClick={() => setSelectedFotoPackageId(pkt.ID)}
+                              className={`w-full py-2.5 rounded-xl font-extrabold text-xs transition ${selectedFotoPackageId === pkt.ID ? "bg-[#A88AED] text-white" : "bg-[#CBD83B] text-[#231F20] hover:brightness-95"}`}
                             >
-                              💬 {t.bookNowWa}
+                              {selectedFotoPackageId === pkt.ID ? `✓ ${t.chosen}` : `+ ${t.selectPackage}`}
                             </button>
                           </div>
                         );
@@ -1468,10 +1630,10 @@ export default function YoufeePage() {
                         </div>
                       ))}
                     </div>
-                  )}
+                  ))}
 
                   {/* Add-On Fotografi */}
-                  {fotoAddOns.length > 0 && (
+                  {fotoPriceTab === "ADD_ON" && (fotoAddOns.length > 0 ? (
                     <div className="space-y-2 pt-1">
                       <h3 className="text-xs font-extrabold text-[#6B4EFF] uppercase tracking-wide">
                         {t.addonTitle}
@@ -1502,11 +1664,51 @@ export default function YoufeePage() {
                               <p className="font-extrabold text-[#6B4EFF] shrink-0">
                                 +{price} LE
                               </p>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button type="button" aria-label={`Kurangi ${ao.Nama_Paket}`} onClick={() => setFotoAddOnQuantity(ao.ID, (selectedFotoAddOns[ao.ID] || 0) - 1)} className="w-7 h-7 rounded-full border border-[#A88AED]/40 font-bold">−</button>
+                                <span className="min-w-4 text-center font-bold">{selectedFotoAddOns[ao.ID] || 0}</span>
+                                <button type="button" aria-label={`Tambah ${ao.Nama_Paket}`} onClick={() => setFotoAddOnQuantity(ao.ID, (selectedFotoAddOns[ao.ID] || 0) + 1)} className="w-7 h-7 rounded-full bg-[#A88AED] text-white font-bold">+</button>
+                              </div>
                             </div>
                           );
                         })}
                       </div>
                     </div>
+                  ) : (
+                    <p className="rounded-xl border border-dashed border-[#A88AED]/40 bg-white/70 p-3 text-xs text-gray-600">
+                      {t.emptyMenu}
+                    </p>
+                  ))}
+
+                  {selectedFotoPackage && (
+                    <section className="space-y-3 rounded-2xl border-2 border-[#A88AED]/40 bg-white p-4 shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <h3 className="text-sm font-extrabold text-[#6B4EFF]">{t.photoOrderTitle}</h3>
+                          <p className="mt-1 text-xs text-gray-700">{selectedFotoPackage.Nama_Paket}</p>
+                          <p className="text-[11px] text-gray-500">{selectedFotoPackage.Durasi_Satuan}</p>
+                        </div>
+                        <p className="text-sm font-extrabold text-[#231F20]">{t.orderTotal}: {fotoOrderTotal.toLocaleString("id-ID")} LE</p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="text-[11px] font-semibold text-gray-600">{t.photoName}
+                          <input value={fotoOrderName} onChange={(e) => setFotoOrderName(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-xs text-[#231F20]" />
+                        </label>
+                        <label className="text-[11px] font-semibold text-gray-600">{t.photoDate}
+                          <input value={fotoOrderDate} onChange={(e) => setFotoOrderDate(e.target.value)} placeholder="DD/MM/YYYY" className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-xs text-[#231F20]" />
+                        </label>
+                        <label className="text-[11px] font-semibold text-gray-600">{t.photoLocation}
+                          <input value={fotoOrderLocation} onChange={(e) => setFotoOrderLocation(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-xs text-[#231F20]" />
+                        </label>
+                        <label className="text-[11px] font-semibold text-gray-600">{t.photoNotes}
+                          <input value={fotoOrderNotes} onChange={(e) => setFotoOrderNotes(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-xs text-[#231F20]" />
+                        </label>
+                      </div>
+                      <button type="button" onClick={sendFotoOrderToWhatsapp} className="w-full rounded-xl bg-[#CBD83B] px-4 py-3 text-xs font-extrabold text-[#231F20] hover:brightness-95 transition">
+                        💬 {t.sendPhotoOrder}
+                      </button>
+                      <p className="text-[10px] text-gray-500">WhatsApp akan membuka chat admin dengan rincian paket, add-on, dan total sementara.</p>
+                    </section>
                   )}
                 </div>
               )}

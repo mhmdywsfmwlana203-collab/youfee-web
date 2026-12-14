@@ -517,6 +517,24 @@ function getServicePackageGroup(item: FotografiPaketItem): "FOTOGRAFI" | "KUCING
   return String(item.Kategori || "").toUpperCase().includes("KUCING") ? "KUCING" : "FOTOGRAFI";
 }
 
+function matchesKucingType(pkg: FotografiPaketItem, kucingType: "NORMAL" | "BIRAHI"): boolean {
+  const raw = String(pkg.Tipe_Kucing || pkg.Nama_Paket || "").toUpperCase();
+  const isBirahi = raw.includes("BIRAHI") || raw.includes("HEAT") || raw.includes("ESTRUS");
+  if (kucingType === "BIRAHI") return isBirahi;
+  return raw.includes("NORMAL") || raw.includes("REGULER") || raw.includes("BIASA") || raw.includes("STANDAR") || !isBirahi;
+}
+
+function parseDayBound(val: string | number | undefined, fallback: number): number {
+  if (typeof val === "number") return Number.isFinite(val) && val > 0 ? val : fallback;
+  if (val === undefined || val === null) return fallback;
+  const cleaned = String(val).trim();
+  if (!cleaned || cleaned === "-") return fallback;
+  const match = cleaned.match(/\d+/);
+  if (!match) return fallback;
+  const num = Number(match[0]);
+  return Number.isFinite(num) && num > 0 ? num : fallback;
+}
+
 export default function YoufeePage() {
   const [lang, setLang] = useState<Lang>("ID");
   const [orderMode, setOrderMode] = useState<OrderMode>("REGULER");
@@ -533,7 +551,9 @@ export default function YoufeePage() {
   const [kucingPriceTab, setKucingPriceTab] = useState<"PAKET" | "FASILITAS" | "ADD_ON" | "SYARAT">("PAKET");
   const [kucingType, setKucingType] = useState<"NORMAL" | "BIRAHI">("NORMAL");
   const [kucingDays, setKucingDays] = useState(1);
+  const [kucingDaysInput, setKucingDaysInput] = useState("1");
   const [kucingCount, setKucingCount] = useState(1);
+  const [kucingCountInput, setKucingCountInput] = useState("1");
   const [kucingOrderName, setKucingOrderName] = useState("");
   const [kucingOrderDates, setKucingOrderDates] = useState("");
   const [kucingOrderLocation, setKucingOrderLocation] = useState("");
@@ -630,7 +650,20 @@ export default function YoufeePage() {
   const isStoreOpen = String(settings.status_toko || "BUKA").toUpperCase() === "BUKA";
   const isPoEnabled = String(settings.po_aktif || "YA").toUpperCase() === "YA";
   const kursIdr = Number(settings.kurs_idr) || 330;
-  const waAdmin = String(settings.wa_admin || "6282124859504").replace(/[^0-9]/g, "");
+  const waAdmin = useMemo(() => {
+    const raw = String(settings.wa_admin || "").replace(/[^0-9]/g, "");
+    if (!raw) return "6282124859504";
+    if (raw.startsWith("0")) return `62${raw.slice(1)}`;
+    return raw;
+  }, [settings.wa_admin]);
+
+  const openWhatsApp = (message: string) => {
+    const url = `https://wa.me/${waAdmin}?text=${encodeURIComponent(message)}`;
+    const opened = window.open(url, "_blank", "noopener,noreferrer");
+    if (!opened) {
+      window.location.href = url;
+    }
+  };
   const canOrderFood = orderMode === "PO" ? isPoEnabled : isStoreOpen;
 
   const toggleBar = (key: string) => {
@@ -713,16 +746,6 @@ export default function YoufeePage() {
     [galeriList]
   );
 
-  const kucingItems = useMemo(
-    () =>
-      menu.filter(
-        (item) =>
-          String(item.Kategori || "").toLowerCase().includes("kucing") ||
-          String(item.Nama_ID || "").toLowerCase().includes("kucing")
-      ),
-    [menu]
-  );
-
   const kucingPackages = useMemo(
     () =>
       fotografiPaket.filter(
@@ -736,16 +759,58 @@ export default function YoufeePage() {
   );
 
   const kucingAddOns = useMemo(
-    () => fotografiPaket.filter((p) => String(p.Tipe || "").toUpperCase() === "ADD_ON" && getServicePackageGroup(p) === "KUCING" && String(p.Tersedia || "YA").toUpperCase() === "YA" && String(p.Nama_Paket || "").trim()),
+    () =>
+      fotografiPaket.filter(
+        (p) =>
+          String(p.Tipe || "").toUpperCase() === "ADD_ON" &&
+          getServicePackageGroup(p) === "KUCING" &&
+          String(p.Tersedia || "YA").toUpperCase() === "YA" &&
+          String(p.Nama_Paket || "").trim()
+      ),
     [fotografiPaket]
   );
-  const selectedKucingRate = kucingPackages.find((pkg) => {
-    const type = String(pkg.Tipe_Kucing || pkg.Nama_Paket || "").toUpperCase();
-    const minDays = Number(pkg.Hari_Min) || 0;
-    const maxDays = Number(pkg.Hari_Maks) || Infinity;
-    const matchType = kucingType === "NORMAL" ? type.includes("NORMAL") : type.includes("BIRAHI");
-    return matchType && kucingDays >= minDays && kucingDays <= maxDays;
-  }) || null;
+
+  const matchingKucingPackages = useMemo(
+    () => kucingPackages.filter((pkg) => matchesKucingType(pkg, kucingType)),
+    [kucingPackages, kucingType]
+  );
+
+  const selectedKucingRate = useMemo(() => {
+    if (matchingKucingPackages.length === 0) return null;
+    const exactMatch = matchingKucingPackages.find((pkg) => {
+      const minDays = parseDayBound(pkg.Hari_Min, 1);
+      const maxDays = parseDayBound(pkg.Hari_Maks, Infinity);
+      return kucingDays >= minDays && kucingDays <= maxDays;
+    });
+    if (exactMatch) return exactMatch;
+
+    // Fallback ke tier durasi tertinggi jika jumlah hari melebihi batas paket, atau paket pertama yang cocok
+    const sortedByMin = [...matchingKucingPackages].sort(
+      (a, b) => parseDayBound(b.Hari_Min, 1) - parseDayBound(a.Hari_Min, 1)
+    );
+    return sortedByMin.find((pkg) => kucingDays >= parseDayBound(pkg.Hari_Min, 1)) || matchingKucingPackages[0];
+  }, [matchingKucingPackages, kucingDays]);
+
+  const updateKucingDays = (nextVal: number) => {
+    const clamped = Math.max(1, Math.min(365, Math.floor(nextVal) || 1));
+    setKucingDays(clamped);
+    setKucingDaysInput(String(clamped));
+  };
+
+  const updateKucingCount = (nextVal: number) => {
+    const clamped = Math.max(1, Math.min(50, Math.floor(nextVal) || 1));
+    setKucingCount(clamped);
+    setKucingCountInput(String(clamped));
+  };
+
+  const setKucingAddOnQuantity = (id: string, quantity: number) => {
+    setSelectedKucingAddOns((current) => {
+      const next = { ...current };
+      if (quantity <= 0) delete next[id];
+      else next[id] = Math.min(quantity, 99);
+      return next;
+    });
+  };
   const kucingBoardingTotal = selectedKucingRate ? parsePriceLE(selectedKucingRate.Harga_LE) * kucingDays * kucingCount : 0;
   const kucingAddOnTotal = kucingAddOns.reduce((sum, addon) => sum + parsePriceLE(addon.Harga_LE) * (selectedKucingAddOns[addon.ID] || 0), 0);
   const kucingOrderTotal = kucingBoardingTotal + kucingAddOnTotal;
@@ -954,30 +1019,48 @@ export default function YoufeePage() {
         ? `مرحباً إدارة يوفي، أود الاستفسار أو الحجز لخدمة: *${serviceLabel}*. هل يمكن تزويدي بالتفاصيل والمواعيد المتاحة؟`
         : `Halo Admin Youfee, saya ingin tanya/booking untuk: *${serviceLabel}*. Boleh minta info rincian & ketersediaan jadwalnya?`;
 
-    window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(msg)}`, "_blank");
+    openWhatsApp(msg);
   };
 
   const sendKucingOrder = () => {
-    if (!selectedKucingRate) return;
     const selectedAddOns = kucingAddOns.filter((item) => (selectedKucingAddOns[item.ID] || 0) > 0);
-    const addOnLines = selectedAddOns.map((item) => `${item.Nama_Paket} x${selectedKucingAddOns[item.ID]}: ${parsePriceLE(item.Harga_LE) * selectedKucingAddOns[item.ID]} LE${item.Benefit_Rincian ? ` (${item.Benefit_Rincian})` : ""}`);
+    const addOnLines = selectedAddOns.map((item) => {
+      const qty = selectedKucingAddOns[item.ID];
+      const lineTotal = (parsePriceLE(item.Harga_LE) * qty).toLocaleString("id-ID");
+      return `• *${item.Nama_Paket}* (x${qty}) — ${lineTotal} LE${item.Benefit_Rincian ? ` (${item.Benefit_Rincian})` : ""}`;
+    });
     const typeLabel = kucingType === "NORMAL" ? t.kucingNormal : t.kucingBirahi;
+
     const message = [
       `*BOOKING ${t.jasaKucingTitle.toUpperCase()}*`,
-      `Nama: ${kucingOrderName.trim() || "-"}`,
-      `Jenis kucing: ${typeLabel}`,
-      `Jumlah: ${kucingCount} ekor • Durasi: ${kucingDays} hari`,
-      `Tarif: ${parsePriceLE(selectedKucingRate.Harga_LE)} LE/ekor/hari (${selectedKucingRate.Durasi_Satuan || ""})`,
-      `Subtotal penitipan: ${kucingBoardingTotal.toLocaleString("id-ID")} LE`,
-      kucingOrderDates.trim() ? `Tanggal masuk-keluar: ${kucingOrderDates.trim()}` : "",
-      kucingOrderLocation.trim() ? `Area/alamat: ${kucingOrderLocation.trim()}` : "",
-      addOnLines.length ? `Layanan tambahan:\n${addOnLines.join("\n")}` : "Layanan tambahan: -",
-      `*Estimasi total: ${kucingOrderTotal.toLocaleString("id-ID")} LE*`,
+      "",
+      "*Data Pemesan*",
+      `👤 Nama: ${kucingOrderName.trim() || "-"}`,
+      kucingOrderDates.trim() ? `📅 Tanggal masuk-keluar: ${kucingOrderDates.trim()}` : null,
+      kucingOrderLocation.trim() ? `📍 Area / alamat: ${kucingOrderLocation.trim()}` : null,
+      "",
+      "*Detail Penitipan*",
+      `🐱 Jenis kucing: *${typeLabel}*`,
+      `🔢 Jumlah: *${kucingCount} ekor* • Durasi: *${kucingDays} hari*`,
+      selectedKucingRate
+        ? `💰 Tarif: ${parsePriceLE(selectedKucingRate.Harga_LE).toLocaleString("id-ID")} LE/ekor/hari${selectedKucingRate.Durasi_Satuan ? ` (${selectedKucingRate.Durasi_Satuan})` : ""}`
+        : "💰 Tarif: Konfirmasi admin",
+      selectedKucingRate ? `• Subtotal penitipan: ${kucingBoardingTotal.toLocaleString("id-ID")} LE` : null,
+      "",
+      addOnLines.length ? `*Layanan Tambahan*\n${addOnLines.join("\n")}` : "Layanan tambahan: -",
+      "",
+      selectedKucingRate
+        ? `*ESTIMASI TOTAL: ${kucingOrderTotal.toLocaleString("id-ID")} LE*`
+        : "*ESTIMASI TOTAL: Menunggu konfirmasi admin*",
+      kucingOrderNotes.trim() ? `📝 Catatan: ${kucingOrderNotes.trim()}` : null,
+      "",
       "Biaya aktual transportasi/belanja dan biaya klinik (jika ada) dikonfirmasi terpisah.",
-      kucingOrderNotes.trim() ? `Catatan: ${kucingOrderNotes.trim()}` : "",
       "Mohon konfirmasi slot dan total akhir booking."
-    ].filter(Boolean).join("\n");
-    window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(message)}`, "_blank");
+    ]
+      .filter((line): line is string => line !== null)
+      .join("\n");
+
+    openWhatsApp(message);
   };
 
   const setFotoAddOnQuantity = (id: string, quantity: number) => {
@@ -997,26 +1080,32 @@ export default function YoufeePage() {
       .map((addon) => {
         const quantity = selectedFotoAddOns[addon.ID];
         const lineTotal = parsePriceLE(addon.Harga_LE) * quantity;
-        return `• ${addon.Nama_Paket} x${quantity} — ${lineTotal.toLocaleString("id-ID")} LE`;
+        return `• *${addon.Nama_Paket}* (x${quantity}) — ${lineTotal.toLocaleString("id-ID")} LE`;
       });
     const message = [
       "*BOOKING JASA FOTOGRAFI YOUFEE*",
-      `Paket: ${selectedFotoPackage.Nama_Paket} — ${packagePrice.toLocaleString("id-ID")} LE`,
-      selectedFotoPackage.Durasi_Satuan ? `Durasi: ${selectedFotoPackage.Durasi_Satuan}` : "",
-      ...addonLines,
-      `Total sementara: ${fotoOrderTotal.toLocaleString("id-ID")} LE`,
-      fotoOrderName.trim() ? `Nama: ${fotoOrderName.trim()}` : "",
-      fotoOrderDate.trim() ? `Tanggal/jam: ${fotoOrderDate.trim()}` : "",
-      fotoOrderLocation.trim() ? `Lokasi: ${fotoOrderLocation.trim()}` : "",
-      fotoOrderNotes.trim() ? `Catatan: ${fotoOrderNotes.trim()}` : "",
+      "",
+      "*Detail Paket*",
+      `📸 Paket: *${selectedFotoPackage.Nama_Paket}* — ${packagePrice.toLocaleString("id-ID")} LE`,
+      selectedFotoPackage.Durasi_Satuan ? `⏱️ Durasi: ${selectedFotoPackage.Durasi_Satuan}` : null,
+      addonLines.length ? `\n*Add-On*\n${addonLines.join("\n")}` : null,
+      "",
+      "*Data Sesi*",
+      fotoOrderName.trim() ? `👤 Nama: ${fotoOrderName.trim()}` : null,
+      fotoOrderDate.trim() ? `📅 Tanggal/jam: ${fotoOrderDate.trim()}` : null,
+      fotoOrderLocation.trim() ? `📍 Lokasi: ${fotoOrderLocation.trim()}` : null,
+      fotoOrderNotes.trim() ? `📝 Catatan: ${fotoOrderNotes.trim()}` : null,
+      "",
+      `*TOTAL SEMENTARA: ${fotoOrderTotal.toLocaleString("id-ID")} LE*`,
+      "",
       "Mohon konfirmasi ketersediaan jadwal dan detail pembayaran."
     ]
-      .filter(Boolean)
+      .filter((line): line is string => line !== null)
       .join("\n");
-    window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(message)}`, "_blank");
+    openWhatsApp(message);
   };
 
-  const handleCheckout = async (e: React.FormEvent) => {
+  const handleCheckout = (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0 || darasahInvalid) return;
     if (!customerName.trim() || !customerWa.trim() || !address.trim()) return;
@@ -1024,10 +1113,20 @@ export default function YoufeePage() {
 
     setSubmitting(true);
 
-    const itemLines = cart.map((c, idx) => {
+    const itemLinesForLog = cart.map((c, idx) => {
       const topText =
         c.toppings.length > 0 ? ` (${c.toppings.map((tp) => tp.Nama_ID).join(", ")})` : "";
-      return `${idx + 1}. ${c.item.Nama_ID}${topText} x${c.qty} = ${c.priceLE * c.qty} LE`;
+      return `${idx + 1}. ${c.item.Nama_ID}${topText} x${c.qty} = ${(c.priceLE * c.qty).toLocaleString("id-ID")} LE`;
+    });
+
+    const itemBlocksForWa = cart.map((c, idx) => {
+      const lineTotal = (c.priceLE * c.qty).toLocaleString("id-ID");
+      const lines: string[] = [`${idx + 1}. *${c.item.Nama_ID}* (x${c.qty})`];
+      if (c.toppings.length > 0) {
+        lines.push(`   • Topping: ${c.toppings.map((tp) => tp.Nama_ID).join(", ")}`);
+      }
+      lines.push(`   • Subtotal: ${lineTotal} LE`);
+      return lines.join("\n");
     });
 
     const areaText =
@@ -1035,14 +1134,14 @@ export default function YoufeePage() {
 
     const payload = {
       tipe_order: orderMode,
-      jadwal_antar_po: orderMode === "PO" ? poSchedule : "-",
-      nama_pemesan: customerName,
-      no_wa: customerWa,
+      jadwal_antar_po: orderMode === "PO" ? poSchedule.trim() : "-",
+      nama_pemesan: customerName.trim(),
+      no_wa: customerWa.trim(),
       wilayah: areaText,
-      detail_alamat_patokan: address,
-      link_shareloc: shareloc || "-",
-      item_pesanan: itemLines.join("\n"),
-      catatan: notes || "-",
+      detail_alamat_patokan: address.trim(),
+      link_shareloc: shareloc.trim() || "-",
+      item_pesanan: itemLinesForLog.join("\n"),
+      catatan: notes.trim() || "-",
       metode_bayar: paymentMethod,
       subtotal_le: subtotalLE,
       ongkir_le: shippingLE,
@@ -1051,44 +1150,47 @@ export default function YoufeePage() {
       estimasi_idr: estIDR
     };
 
-    try {
-      if (SCRIPT_URL) {
-        await fetch(SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-      }
-    } catch (err) {
-      console.error("Log order error:", err);
-    }
-
     const waMessage = [
       `*PESANAN BARU YOUFEE (${orderMode})*`,
-      orderMode === "PO" ? `📅 Jadwal PO: ${poSchedule}` : "",
-      `👤 Nama: ${customerName}`,
-      `📱 No WA: ${customerWa}`,
+      "",
+      "*Data Pemesan*",
+      orderMode === "PO" ? `📅 Jadwal PO: ${poSchedule.trim()}` : null,
+      `👤 Nama: ${customerName.trim()}`,
+      `📱 No. WA: ${customerWa.trim()}`,
       `📍 Wilayah: ${areaText}`,
-      `🏠 Alamat & Patokan: ${address}`,
-      shareloc ? `🗺️ Shareloc: ${shareloc}` : "",
+      `🏠 Alamat & Patokan: ${address.trim()}`,
+      shareloc.trim() ? `🗺️ Shareloc: ${shareloc.trim()}` : null,
       "",
-      `*Daftar Pesanan:*`,
-      ...itemLines,
+      "*Daftar Pesanan*",
+      itemBlocksForWa.join("\n\n"),
       "",
-      `📝 Catatan: ${notes || "-"}`,
-      `💳 Bayar: ${paymentMethod}`,
-      `Subtotal: ${subtotalLE} LE`,
-      `Ongkir: ${shippingLE} LE`,
-      `*Total: ${totalLE} LE* (≈ Rp ${estIDR.toLocaleString("id-ID")})`
+      "*Rincian Pembayaran*",
+      `📝 Catatan: ${notes.trim() || "-"}`,
+      `💳 Metode Bayar: ${paymentMethod}`,
+      `• Subtotal: ${subtotalLE.toLocaleString("id-ID")} LE`,
+      `• Ongkir: ${shippingLE.toLocaleString("id-ID")} LE`,
+      "",
+      `*TOTAL: ${totalLE.toLocaleString("id-ID")} LE* (≈ Rp ${estIDR.toLocaleString("id-ID")})`
     ]
-      .filter(Boolean)
+      .filter((line): line is string => line !== null)
       .join("\n");
+
+    if (SCRIPT_URL) {
+      fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch((err) => {
+        console.error("Log order error:", err);
+      });
+    }
 
     setSubmitting(false);
     setCart([]);
     setCartOpen(false);
-    window.open(`https://wa.me/${waAdmin}?text=${encodeURIComponent(waMessage)}`, "_blank");
+    openWhatsApp(waMessage);
   };
 
   // Komponen reusable untuk render bar panduan buka-tutup
@@ -1405,6 +1507,7 @@ export default function YoufeePage() {
 
               {selectedJasa === "KUCING" && (
                 <div className="px-4 pb-5 pt-3 border-t border-[#A88AED]/15 bg-[#FFFEEC]/60 space-y-3">
+                  {renderPanduanBars(kucingPanduan, "kucing")}
                   {renderGalleryBars(kucingGalleries, "kucing")}
                   <nav aria-label={t.kucingPackagesTitle} className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1.5 border border-[#A88AED]/20 shadow-sm">
                     {(["PAKET", "FASILITAS", "ADD_ON", "SYARAT"] as const).map((tab) => (
@@ -1422,16 +1525,89 @@ export default function YoufeePage() {
                         ))}
                       </div>
                       <div className="grid grid-cols-2 gap-2">
-                        <label className="text-[11px] font-semibold text-gray-600">{t.kucingDays}
-                          <input type="number" min={1} max={30} value={kucingDays} onChange={(e) => setKucingDays(Math.max(1, Math.min(30, Number(e.target.value) || 1)))} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-[#231F20]" />
-                        </label>
-                        <label className="text-[11px] font-semibold text-gray-600">{t.kucingCount}
-                          <input type="number" min={1} value={kucingCount} onChange={(e) => setKucingCount(Math.max(1, Number(e.target.value) || 1))} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-[#231F20]" />
-                        </label>
+                        <div className="text-[11px] font-semibold text-gray-600">
+                          <span className="block">{t.kucingDays}</span>
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Kurangi ${t.kucingDays}`}
+                              onClick={() => updateKucingDays(kucingDays - 1)}
+                              disabled={kucingDays <= 1}
+                              className="h-10 w-10 shrink-0 rounded-xl border border-[#A88AED]/40 bg-white text-base font-extrabold text-[#231F20] hover:bg-[#A88AED]/10 active:scale-95 disabled:opacity-40 touch-manipulation"
+                            >
+                              −
+                            </button>
+                            <input
+                              aria-label={t.kucingDays}
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              value={kucingDaysInput}
+                              onChange={(e) => {
+                                const digits = e.target.value.replace(/[^0-9]/g, "");
+                                setKucingDaysInput(digits);
+                                if (digits) {
+                                  const parsed = Number(digits);
+                                  if (parsed >= 1) setKucingDays(Math.min(365, parsed));
+                                }
+                              }}
+                              onBlur={() => updateKucingDays(Number(kucingDaysInput) || 1)}
+                              className="h-10 min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-2 text-center text-sm font-bold text-[#231F20]"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Tambah ${t.kucingDays}`}
+                              onClick={() => updateKucingDays(kucingDays + 1)}
+                              className="h-10 w-10 shrink-0 rounded-xl bg-[#A88AED] text-base font-extrabold text-white hover:brightness-95 active:scale-95 touch-manipulation"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="text-[11px] font-semibold text-gray-600">
+                          <span className="block">{t.kucingCount}</span>
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              aria-label={`Kurangi ${t.kucingCount}`}
+                              onClick={() => updateKucingCount(kucingCount - 1)}
+                              disabled={kucingCount <= 1}
+                              className="h-10 w-10 shrink-0 rounded-xl border border-[#A88AED]/40 bg-white text-base font-extrabold text-[#231F20] hover:bg-[#A88AED]/10 active:scale-95 disabled:opacity-40 touch-manipulation"
+                            >
+                              −
+                            </button>
+                            <input
+                              aria-label={t.kucingCount}
+                              type="text"
+                              inputMode="numeric"
+                              pattern="[0-9]*"
+                              value={kucingCountInput}
+                              onChange={(e) => {
+                                const digits = e.target.value.replace(/[^0-9]/g, "");
+                                setKucingCountInput(digits);
+                                if (digits) {
+                                  const parsed = Number(digits);
+                                  if (parsed >= 1) setKucingCount(Math.min(50, parsed));
+                                }
+                              }}
+                              onBlur={() => updateKucingCount(Number(kucingCountInput) || 1)}
+                              className="h-10 min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-2 text-center text-sm font-bold text-[#231F20]"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Tambah ${t.kucingCount}`}
+                              onClick={() => updateKucingCount(kucingCount + 1)}
+                              className="h-10 w-10 shrink-0 rounded-xl bg-[#A88AED] text-base font-extrabold text-white hover:brightness-95 active:scale-95 touch-manipulation"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                      {kucingPackages.filter((pkg) => String(pkg.Tipe_Kucing || pkg.Nama_Paket || "").toUpperCase().includes(kucingType)).map((pkg) => (
+                      {matchingKucingPackages.map((pkg) => (
                         <div key={pkg.ID} className={`rounded-xl border p-3 bg-white ${selectedKucingRate?.ID === pkg.ID ? "border-[#6B4EFF] ring-1 ring-[#6B4EFF]/30" : "border-[#A88AED]/20"}`}>
-                          <div className="flex justify-between gap-2 text-xs"><span className="font-bold">{pkg.Nama_Paket} • {pkg.Durasi_Satuan}</span><span className="font-extrabold shrink-0">{parsePriceLE(pkg.Harga_LE).toLocaleString("id-ID")} LE</span></div>
+                          <div className="flex justify-between gap-2 text-xs"><span className="font-bold">{pkg.Nama_Paket}{pkg.Durasi_Satuan ? ` • ${pkg.Durasi_Satuan}` : ""}</span><span className="font-extrabold shrink-0">{parsePriceLE(pkg.Harga_LE).toLocaleString("id-ID")} LE</span></div>
                           <p className="mt-1 text-[11px] text-gray-600">{pkg.Benefit_Rincian || t.kucingRate}</p>
                         </div>
                       ))}
@@ -1441,9 +1617,11 @@ export default function YoufeePage() {
                       <label className="block text-[11px] font-semibold text-gray-600">{t.kucingLocation}<input value={kucingOrderLocation} onChange={(e) => setKucingOrderLocation(e.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-[#231F20]" /></label>
                       <label className="block text-[11px] font-semibold text-gray-600">{t.kucingNotes}<textarea value={kucingOrderNotes} onChange={(e) => setKucingOrderNotes(e.target.value)} rows={2} className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-[#231F20]" /></label>
                       {kucingPackages.length === 0 && <p className="text-xs text-gray-600">{t.kucingPackagesEmpty}</p>}
-                      <p className="rounded-xl bg-[#A88AED]/10 p-3 text-xs font-bold">{t.kucingTotal}: {kucingOrderTotal.toLocaleString("id-ID")} LE</p>
+                      <p className="rounded-xl bg-[#A88AED]/10 p-3 text-xs font-bold">
+                        {t.kucingTotal}: {selectedKucingRate ? `${kucingOrderTotal.toLocaleString("id-ID")} LE` : t.priceTbd}
+                      </p>
                       <p className="text-[10px] text-gray-500">{t.kucingEstimatedNote}</p>
-                      <button type="button" disabled={!selectedKucingRate} onClick={sendKucingOrder} className="w-full rounded-xl bg-[#CBD83B] py-2.5 text-xs font-extrabold text-[#231F20] disabled:cursor-not-allowed disabled:opacity-50">💬 {t.kucingSendOrder}</button>
+                      <button type="button" onClick={sendKucingOrder} className="w-full rounded-xl bg-[#CBD83B] py-3 text-xs font-extrabold text-[#231F20] hover:brightness-95 active:scale-[0.99] transition touch-manipulation">💬 {t.kucingSendOrder}</button>
                     </div>
                   )}
 
@@ -1451,12 +1629,31 @@ export default function YoufeePage() {
                     <div className="space-y-2">
                       <h3 className="text-xs font-extrabold text-[#6B4EFF]">{t.kucingAddons}</h3>
                       {kucingAddOns.length ? kucingAddOns.map((addon) => (
-                        <div key={addon.ID} className="flex items-start justify-between gap-3 rounded-xl border border-[#A88AED]/20 bg-white p-3">
-                          <div className="min-w-0"><p className="text-xs font-bold">{addon.Nama_Paket}</p><p className="mt-0.5 text-[11px] text-gray-600 whitespace-pre-line">{addon.Benefit_Rincian}</p><p className="mt-1 text-[11px] font-extrabold">{parsePriceLE(addon.Harga_LE).toLocaleString("id-ID")} LE • {addon.Durasi_Satuan}</p></div>
-                          <input aria-label={addon.Nama_Paket} type="number" min={0} value={selectedKucingAddOns[addon.ID] || 0} onChange={(e) => setSelectedKucingAddOns((prev) => ({ ...prev, [addon.ID]: Math.max(0, Number(e.target.value) || 0) }))} className="w-16 rounded-lg border border-gray-200 px-2 py-1.5 text-center text-xs" />
+                        <div key={addon.ID} className="flex items-center justify-between gap-3 rounded-xl border border-[#A88AED]/20 bg-white p-3">
+                          <div className="min-w-0"><p className="text-xs font-bold">{addon.Nama_Paket}</p><p className="mt-0.5 text-[11px] text-gray-600 whitespace-pre-line">{addon.Benefit_Rincian}</p><p className="mt-1 text-[11px] font-extrabold">{parsePriceLE(addon.Harga_LE).toLocaleString("id-ID")} LE{addon.Durasi_Satuan ? ` • ${addon.Durasi_Satuan}` : ""}</p></div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              aria-label={`Kurangi ${addon.Nama_Paket}`}
+                              onClick={() => setKucingAddOnQuantity(addon.ID, (selectedKucingAddOns[addon.ID] || 0) - 1)}
+                              disabled={(selectedKucingAddOns[addon.ID] || 0) <= 0}
+                              className="w-8 h-8 rounded-full border border-[#A88AED]/40 font-bold disabled:opacity-40 touch-manipulation"
+                            >
+                              −
+                            </button>
+                            <span className="min-w-5 text-center text-xs font-bold">{selectedKucingAddOns[addon.ID] || 0}</span>
+                            <button
+                              type="button"
+                              aria-label={`Tambah ${addon.Nama_Paket}`}
+                              onClick={() => setKucingAddOnQuantity(addon.ID, (selectedKucingAddOns[addon.ID] || 0) + 1)}
+                              className="w-8 h-8 rounded-full bg-[#A88AED] text-white font-bold touch-manipulation"
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
                       )) : <p className="rounded-xl bg-white p-3 text-xs text-gray-600">{t.kucingPackagesEmpty}</p>}
-                      <p className="text-xs font-bold">{t.kucingTotal}: {kucingOrderTotal.toLocaleString("id-ID")} LE</p>
+                      <p className="text-xs font-bold">{t.kucingTotal}: {selectedKucingRate ? `${kucingOrderTotal.toLocaleString("id-ID")} LE` : t.priceTbd}</p>
                     </div>
                   )}
 

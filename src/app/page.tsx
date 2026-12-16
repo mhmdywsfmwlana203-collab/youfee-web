@@ -122,6 +122,16 @@ interface CartItem {
 }
 
 const SCRIPT_URL = process.env.NEXT_PUBLIC_SCRIPT_URL || "";
+const DELIVERY_AREAS = [
+  { id: "ASYIR", label: "Asyir", fee: 10, minQty: 0 },
+  { id: "TABBAH", label: "Tabbah", fee: 10, minQty: 0 },
+  { id: "TSAMIN", label: "Tsamin", fee: 10, minQty: 0 },
+  { id: "TASI", label: "Tasi", fee: 10, minQty: 0 },
+  { id: "SABI", label: "Sabi", fee: 15, minQty: 0 },
+  { id: "ABBAS", label: "Abbas", fee: 15, minQty: 0 },
+  { id: "DARRASAH", label: "Darrasah & Bu'uts (Min. 4 porsi)", fee: 25, minQty: 4 }
+];
+
 
 const DEFAULT_PANDUAN: PanduanItem[] = [
   {
@@ -589,7 +599,7 @@ export default function YoufeePage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [customerName, setCustomerName] = useState("");
   const [customerWa, setCustomerWa] = useState("");
-  const [area, setArea] = useState<"NASR" | "DARASAH">("NASR");
+   const [area, setArea] = useState<string>("ASYIR");
   const [address, setAddress] = useState("");
   const [shareloc, setShareloc] = useState("");
   const [poSchedule, setPoSchedule] = useState("");
@@ -941,10 +951,14 @@ export default function YoufeePage() {
 
   const totalQty = cart.reduce((sum, c) => sum + c.qty, 0);
   const subtotalLE = cart.reduce((sum, c) => sum + c.priceLE * c.qty, 0);
-  const shippingLE = area === "DARASAH" ? 30 : 0;
+  const selectedAreaObj =
+    DELIVERY_AREAS.find((a) => a.id === area) || DELIVERY_AREAS[0];
+  const shippingLE = selectedAreaObj.fee;
   const totalLE = subtotalLE + shippingLE;
   const estIDR = totalLE * kursIdr;
-  const darasahInvalid = area === "DARASAH" && totalQty < 4;
+  const darasahInvalid =
+    selectedAreaObj.minQty > 0 && totalQty < selectedAreaObj.minQty;
+
 
   const openToppingModal = (item: MenuItem) => {
     const reqCount = Number(item.Jumlah_Topping) || 1;
@@ -1129,9 +1143,7 @@ export default function YoufeePage() {
       return lines.join("\n");
     });
 
-    const areaText =
-      area === "DARASAH" ? "Darosah/Gamaliya (Ongkir 30 LE)" : "Wilayah Sekitar (Nasr City)";
-
+    const areaText = `${selectedAreaObj.label} (Ongkir ${shippingLE} LE)`;
     const payload = {
       tipe_order: orderMode,
       jadwal_antar_po: orderMode === "PO" ? poSchedule.trim() : "-",
@@ -2344,14 +2356,18 @@ export default function YoufeePage() {
 
               <div>
                 <label className="block text-xs font-bold mb-1">{t.areaLabel}</label>
-                <select
+                           <select
                   value={area}
-                  onChange={(e) => setArea(e.target.value as "NASR" | "DARASAH")}
+                  onChange={(e) => setArea(e.target.value)}
                   className="w-full rounded-xl bg-white border border-gray-200 px-3 py-2 text-sm"
                 >
-                  <option value="NASR">{t.areaNasr}</option>
-                  <option value="DARASAH">{t.areaDarasah}</option>
+                  {DELIVERY_AREAS.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.label} — {loc.fee} LE
+                    </option>
+                  ))}
                 </select>
+
                 {darasahInvalid && (
                   <p className="text-xs text-red-600 font-semibold mt-1">{t.darasahWarning}</p>
                 )}

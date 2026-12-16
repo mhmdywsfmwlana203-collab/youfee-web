@@ -184,7 +184,7 @@ const TEXT = {
     subtitle: "Aneka Jajanan, Catering & Jasa",
     open: "BUKA",
     closed: "TUTUP",
-    location: "Tausil Only • Ujung Asyir (dekat Tabbah)",
+    location: "Tausil Only ",
     reguler: "Pesan Sekarang (Reguler)",
     po: "Pre-Order (PO)",
     tabs: {
